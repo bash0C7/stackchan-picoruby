@@ -253,7 +253,9 @@ question, and a face appearing in front of an empty camera turns the head toward
 it and gets a greeting. These reactions take the step's place and come at most
 once every 20 seconds. While a face is in view, the robot copies its expression
 (smile, joy, surprised, sad, angry or neutral, from the mouth and brow shape)
-instead of cycling faces. While the automatic mode runs, the app shows the camera
+instead of cycling faces, and the first line of each step's output names the
+matched expression with its mouth and brow numbers
+(`auto expression=smile open:10 smile:6 brow:10`). While the automatic mode runs, the app shows the camera
 with a box on each face and each recognized line, next to the output. The iPhone app also has a
 `Chat` button: it sends the text field to the model and shows the reply on the
 robot without speaking it.
