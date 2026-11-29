@@ -8,6 +8,8 @@ packages:
     path: ${R2P2_DARWIN}/vendor/picoruby/mrbgems/picoruby-ble/ports/darwin/ext
   FoundationModelMac:
     path: ${PICORUBY_FOUNDATION_MODEL_GEMDIR}/ext/FoundationModelMac
+  PicoRubyVision:
+    path: ${PICORUBY_VISION_GEMDIR}/ext/PicoRubyVision
 targets:
   Stackchan:
     type: application
@@ -25,6 +27,7 @@ targets:
       - package: PicoBLEDarwin
         embed: true
       - package: FoundationModelMac
+      - package: PicoRubyVision
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Stackchan-Bridging-Header.h
@@ -62,6 +65,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Connect to your Stack-chan robot over Bluetooth."
         INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription: "Connect to your Stack-chan robot over Bluetooth."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Stack-chan looks for faces and text in front of it. Frames are never saved."
         TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.bash0c7.picoruby.Stackchan
         CODE_SIGN_STYLE: Automatic

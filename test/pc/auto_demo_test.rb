@@ -22,19 +22,43 @@ class AutoDemoTest < Picotest::Test
     end
   end
 
+  class StubCamera
+    attr_accessor :faces, :text
+    attr_reader :calls
+
+    def initialize
+      @faces = []
+      @text  = ""
+      @calls = []
+    end
+
+    def start
+      @calls << :start
+    end
+
+    def stop
+      @calls << :stop
+    end
+
+    def snapshot
+      { state: "running", faces: @faces, text: @text, seq: 0 }
+    end
+  end
+
   FACES  = [:smile, :joy, :sad]
   LIGHTS = [[:red, :blue, :solid], [:green, :yellow, :blink]]
   POSES  = [{ yaw_left: 40, pitch_up: 10 }, { yaw_right: 20 }, { pitch_up: 25 }]
   PROMPTS = ["ひとつめ", "ふたつめ"]
+  GREET = ["auto chat=目の前に人が来たよ。挨拶して", "speak=いいね"]
 
-  def build(ai_every: nil, prompts: [])
+  def build(ai_every: nil, prompts: [], camera: nil)
     FakeClock.reset(0)
     voice = StubVoice.new
     @clock = DemoClock.new
     clock = @clock
     @voice = voice
     @demo = StackChan::Controller::AutoDemo.new(faces: FACES, lights: LIGHTS, poses: POSES, prompts: prompts,
-                                                ai_every: ai_every, clock: -> { clock.now })
+                                                ai_every: ai_every, camera: camera, clock: -> { clock.now })
     demo = @demo
     @replies = []
     replies = @replies
@@ -186,5 +210,97 @@ class AutoDemoTest < Picotest::Test
     frames = frames_of { result = out(:auto_stop) }
     assert_equal "auto stop", result
     assert_equal ["<F:0>\n", "<L:1,R:0,G:0,B:0,S:B,M:o>\n"], frames
+  end
+
+  def build_with_camera
+    @camera = StubCamera.new
+    build(camera: @camera)
+    out(:auto_start)
+  end
+
+  def face(x, width = 0.2)
+    { x: x, y: 0.4, width: width, height: width }
+  end
+
+  def test_start_and_stop_drive_the_camera
+    build_with_camera
+    out(:auto_stop)
+    assert_equal [:start, :stop], @camera.calls
+  end
+
+  def test_an_arriving_face_turns_the_head_toward_it_and_greets
+    build_with_camera
+    @camera.faces = [face(0.6)]
+    result = nil
+    frames = frames_of { result = out(:auto_step) }
+    assert_equal ["auto servo=yaw_left=16 pitch_up=10"] + GREET, result
+    assert_equal ["<YL:16,PU:10,T:600>\n"], frames.select { |f| f.start_with?("<Y") }
+  end
+
+  def test_a_face_on_the_other_side_turns_the_head_the_other_way
+    build_with_camera
+    @camera.faces = [face(0.0)]
+    assert_equal "auto servo=yaw_right=32 pitch_up=10", out(:auto_step)[0]
+  end
+
+  def test_the_biggest_face_is_the_one_to_look_at
+    build_with_camera
+    @camera.faces = [face(0.0, 0.1), face(0.7, 0.3)]
+    assert_equal "auto servo=yaw_left=28 pitch_up=10", out(:auto_step)[0]
+  end
+
+  def test_a_face_that_stays_is_greeted_once
+    build_with_camera
+    @camera.faces = [face(0.4)]
+    out(:auto_step)
+    @clock.now = 60_000
+    assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], out(:auto_step)
+    assert_equal ["目の前に人が来たよ。挨拶して"], @voice.asked
+  end
+
+  def test_a_returning_face_is_greeted_again_only_after_react_ms
+    build_with_camera
+    @camera.faces = [face(0.4)]
+    out(:auto_step)
+    @camera.faces = []
+    out(:auto_step)
+    @camera.faces = [face(0.4)]
+    @clock.now = 19_999
+    assert_equal "auto led=green/yellow/blink face=joy", out(:auto_step)[0]
+    @camera.faces = []
+    out(:auto_step)
+    @camera.faces = [face(0.4)]
+    @clock.now = 20_000
+    assert_equal GREET, out(:auto_step)[-2..-1]
+  end
+
+  def test_a_greeting_while_the_head_rests_only_talks
+    build_with_camera
+    out(:auto_step)
+    @camera.faces = [face(0.6)]
+    @clock.now = 1_000
+    assert_equal GREET, out(:auto_step)
+  end
+
+  def test_new_text_is_read_and_talked_about_once
+    build_with_camera
+    @camera.text = "Ruby"
+    assert_equal ["auto chat=見せてくれた文字は「Ruby」。これについてひとこと話して", "speak=いいね"], out(:auto_step)
+    @clock.now = 60_000
+    assert_equal "auto led=red/blue/solid face=smile", out(:auto_step)[0]
+  end
+
+  def test_text_wins_over_an_arriving_face
+    build_with_camera
+    @camera.text = "Ruby"
+    @camera.faces = [face(0.4)]
+    assert_equal "auto chat=見せてくれた文字は「Ruby」。これについてひとこと話して", out(:auto_step)[0]
+  end
+
+  def test_long_text_is_cut_to_the_limit
+    build_with_camera
+    @camera.text = "あ" * 100
+    out(:auto_step)
+    assert_equal "見せてくれた文字は「#{"あ" * 80}」。これについてひとこと話して", @voice.asked[0]
   end
 end

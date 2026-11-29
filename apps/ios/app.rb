@@ -9,7 +9,8 @@ App = StackChan.controller do |c|
     poses: [{ yaw_left: 40, pitch_up: 10 }, { yaw_right: 40, pitch_up: 0 }, { yaw_left: 0, pitch_up: 25 },
             { yaw_right: 20, pitch_up: 15 }, { yaw_left: 20, pitch_up: 5 }, { yaw_left: 0, pitch_up: 0 }],
     prompts: ["来てくれた人にあいさつして", "いまの気分をひとことで", "Rubyのいいところをひとつ教えて", "このイベントを楽しむコツは？"],
-    ai_every: 5
+    ai_every: 5,
+    camera: Vision::Camera
   )
 
   show = lambda do |s, name|

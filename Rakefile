@@ -24,14 +24,25 @@ FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://gith
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
 FOUNDATION_MODEL_GEMDIR = ENV["PICORUBY_FOUNDATION_MODEL_GEMDIR"] || File.expand_path("vendor/picoruby-foundation-model", __dir__)
 
+VISION_REPO   = ENV["PICORUBY_VISION_REPO"]   || "https://github.com/bash0C7/picoruby-vision.git"
+VISION_REF    = ENV["PICORUBY_VISION_REF"]    || "main"
+VISION_GEMDIR = ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("vendor/picoruby-vision", __dir__)
+
 namespace :vendor do
-  desc "Fetch the vendored build trees (R2P2-ESP32, R2P2-darwin, picoruby-foundation-model)"
-  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup", "vendor:foundation_model:setup"]
+  desc "Fetch the vendored build trees (R2P2-ESP32, R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
+  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
 
   namespace :foundation_model do
     desc "Clone PICORUBY_FOUNDATION_MODEL_REPO@REF into PICORUBY_FOUNDATION_MODEL_GEMDIR for the iOS VM and app (skip if present)"
     task :setup do
       sh "git clone --branch #{FOUNDATION_MODEL_REF} #{FOUNDATION_MODEL_REPO} #{FOUNDATION_MODEL_GEMDIR}" unless Dir.exist?(FOUNDATION_MODEL_GEMDIR)
+    end
+  end
+
+  namespace :vision do
+    desc "Clone PICORUBY_VISION_REPO@REF into PICORUBY_VISION_GEMDIR for the iOS VM and app (skip if present)"
+    task :setup do
+      sh "git clone --branch #{VISION_REF} #{VISION_REPO} #{VISION_GEMDIR}" unless Dir.exist?(VISION_GEMDIR)
     end
   end
 
@@ -870,7 +881,8 @@ def apple_app_env(platform)
     "APP_BUNDLE"          => app[:bundle],
     "MRUBY_CONFIG"        => File.expand_path("build_config/darwin-stackchan-#{platform}-sim.rb", __dir__),
     "MRUBY_CONFIG_DEVICE" => File.expand_path("build_config/darwin-stackchan-#{platform}-device.rb", __dir__),
-    "PICORUBY_FOUNDATION_MODEL_GEMDIR" => FOUNDATION_MODEL_GEMDIR }
+    "PICORUBY_FOUNDATION_MODEL_GEMDIR" => FOUNDATION_MODEL_GEMDIR,
+    "PICORUBY_VISION_GEMDIR" => VISION_GEMDIR }
 end
 
 def apple_app_rake(platform, task, env = {})

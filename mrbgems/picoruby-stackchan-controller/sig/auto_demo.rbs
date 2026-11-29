@@ -3,9 +3,21 @@ module StackChan
     class AutoDemo
       type light = [SendBuilder::color_name, SendBuilder::color_name, Stackchan::BLE::FrameCodec::led_mode]
       type pose = { ?yaw_left: Integer, ?yaw_right: Integer, ?pitch_up: Integer }
+      type face_box = { x: Float, y: Float, width: Float, height: Float }
+      type snapshot = { state: String, faces: Array[face_box], text: String, seq: Integer }
+
+      interface _Camera
+        def start: () -> untyped
+        def stop: () -> untyped
+        def snapshot: () -> snapshot
+      end
 
       SERVO_REST_MS: Integer
       TOUCH_PROMPT: String
+      GREET_PROMPT: String
+      TEXT_LIMIT: Integer
+      FACE_YAW_MAX: Integer
+      FACE_PITCH: Integer
 
       @faces: Array[Stackchan::BLE::FrameCodec::face_name]
       @lights: Array[light]
@@ -13,6 +25,8 @@ module StackChan
       @move_ms: Integer
       @prompts: Array[String]
       @ai_every: Integer?
+      @camera: _Camera?
+      @react_ms: Integer
       @clock: ^() -> Integer
       @steps: Integer
       @face_i: Integer
@@ -21,6 +35,9 @@ module StackChan
       @prompt_i: Integer
       @touched: bool
       @servo_free_at: Integer
+      @react_free_at: Integer
+      @faces_seen: Integer
+      @last_text: String
 
       def initialize: (
         faces: Array[Stackchan::BLE::FrameCodec::face_name],
@@ -29,6 +46,8 @@ module StackChan
         ?move_ms: Integer,
         ?prompts: Array[String],
         ?ai_every: Integer?,
+        ?camera: _Camera?,
+        ?react_ms: Integer,
         ?clock: ^() -> Integer
       ) -> void
 
@@ -40,9 +59,14 @@ module StackChan
       private
 
       def reset: () -> void
+      def look: (Session s) -> Array[String]?
+      def react: (Session s, String prompt, Array[face_box]? faces) -> Array[String]
+      def toward: (Array[face_box] faces) -> pose
       def chat_step: (Session s) -> Array[String]
+      def chat: (Session s, String prompt) -> Array[String]
       def show: (Session s) -> String
       def move: (Session s) -> String
+      def turn: (Session s, pose pose) -> String
     end
   end
 end
