@@ -42,7 +42,7 @@ struct CameraPanel: View {
                                 .stroke(.green, lineWidth: 3)
                                 .frame(width: rect.width, height: rect.height)
                                 .position(x: rect.midX, y: rect.midY)
-                            Text("open \(percent(face.mouthOpen)) smile \(percent(face.smile)) brow \(percent(face.brow))")
+                            Text("open \(percent(face.mouthOpen)) smile \(percent(face.smile)) brow \(percent(face.brow)) turn \(percent(face.turn))")
                                 .font(.caption2)
                                 .foregroundStyle(.black)
                                 .padding(2)

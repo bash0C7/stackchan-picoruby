@@ -50,15 +50,16 @@ class AutoDemoTest < Picotest::Test
   POSES  = [{ yaw_left: 40, pitch_up: 10 }, { yaw_right: 20 }, { pitch_up: 25 }]
   PROMPTS = ["ひとつめ", "ふたつめ"]
   GREET = ["auto chat=（カメラに人の顔が映った）目の前に来た人に、あなたから先に話しかけて", "speak=いいね"]
-  SEEN  = "auto expression=neutral open:0 smile:0 brow:0"
+  SEEN  = "auto expression=neutral open:0 smile:0 brow:0 turn:0"
 
-  class StubCorrector
+  class StubMind
     attr_reader :asked
-    attr_accessor :reply
+    attr_accessor :reply, :last_choice
 
     def initialize
       @asked = []
       @reply = nil
+      @last_choice = nil
     end
 
     def correct(text)
@@ -71,14 +72,14 @@ class AutoDemoTest < Picotest::Test
     "auto chat=（カメラに文字が映った）見せてくれた文字は「#{text}」。この内容について、あなたの感想をひとこと話して"
   end
 
-  def build(ai_every: nil, prompts: [], camera: nil, corrector: nil)
+  def build(ai_every: nil, prompts: [], camera: nil, mind: nil)
     FakeClock.reset(0)
     voice = StubVoice.new
     @clock = DemoClock.new
     clock = @clock
     @voice = voice
     @demo = StackChan::Controller::AutoDemo.new(faces: FACES, lights: LIGHTS, poses: POSES, prompts: prompts,
-                                                ai_every: ai_every, camera: camera, corrector: corrector,
+                                                ai_every: ai_every, camera: camera, mind: mind,
                                                 clock: -> { clock.now })
     demo = @demo
     @replies = []
@@ -235,8 +236,8 @@ class AutoDemoTest < Picotest::Test
 
   def build_with_camera
     @camera = StubCamera.new
-    @corrector = StubCorrector.new
-    build(camera: @camera, corrector: @corrector)
+    @mind = StubMind.new
+    build(camera: @camera, mind: @mind)
     out(:auto_start)
   end
 
@@ -255,20 +256,20 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.6)]
     result = nil
     frames = frames_of { result = out(:auto_step) }
-    assert_equal [SEEN, "auto servo=yaw_right=16 pitch_up=10"] + GREET, result
+    assert_equal [SEEN, GREET[0], "auto servo=yaw_right=16 pitch_up=10", GREET[1]], result
     assert_equal ["<YR:16,PU:10,T:600>\n"], frames.select { |f| f.start_with?("<Y") }
   end
 
   def test_a_face_on_the_other_side_turns_the_head_the_other_way
     build_with_camera
     @camera.faces = [face(0.0)]
-    assert_equal "auto servo=yaw_left=32 pitch_up=10", out(:auto_step)[1]
+    assert_equal "auto servo=yaw_left=32 pitch_up=10", out(:auto_step)[2]
   end
 
   def test_the_biggest_face_is_the_one_to_look_at
     build_with_camera
     @camera.faces = [face(0.0, 0.1), face(0.7, 0.3)]
-    assert_equal "auto servo=yaw_right=28 pitch_up=10", out(:auto_step)[1]
+    assert_equal "auto servo=yaw_right=28 pitch_up=10", out(:auto_step)[2]
   end
 
   def test_a_face_that_stays_is_greeted_once
@@ -276,9 +277,9 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.4)]
     out(:auto_step)
     @clock.now = 60_000
-    assert_equal [SEEN, "auto led=red/blue/solid face=neutral", "auto servo=yaw_left=40 pitch_up=10"],
+    assert_equal [SEEN, "auto led=red/blue/solid face=neutral", "auto servo=yaw_left=0 pitch_up=10"],
                  out(:auto_step)
-    assert_equal [StackChan::Controller::AutoDemo::GREET_PROMPT], @voice.asked
+    assert_equal ["#{StackChan::Controller::AutoDemo::GREET_PROMPT}\n（目の前の人の表情: neutral）"], @voice.asked
   end
 
   def test_a_returning_face_is_greeted_again_only_after_react_ms
@@ -324,19 +325,19 @@ class AutoDemoTest < Picotest::Test
     build_with_camera
     @camera.text = "11:45まで\n昼食"
     assert_equal "auto read=11:45まで / 昼食", out(:auto_step)[0]
-    assert_equal ["11:45まで / 昼食"], @corrector.asked
+    assert_equal ["11:45まで / 昼食"], @mind.asked
   end
 
   def test_long_text_is_cut_to_the_limit
     build_with_camera
     @camera.text = "あ" * 100
     out(:auto_step)
-    assert_equal ["あ" * 80], @corrector.asked
+    assert_equal ["あ" * 80], @mind.asked
   end
 
   def test_the_corrected_text_is_shown_on_the_robot_and_becomes_the_question
     build_with_camera
-    @corrector.reply = "リハーサル後"
+    @mind.reply = "リハーサル後"
     @camera.text = "7ハーサル後"
     result = nil
     frames = frames_of { result = out(:auto_step) }
@@ -369,7 +370,7 @@ class AutoDemoTest < Picotest::Test
     @clock.now = 60_000
     result = nil
     frames = frames_of { result = out(:auto_step) }
-    assert_equal ["auto expression=smile open:10 smile:6 brow:10", "auto led=red/blue/solid face=smile"], result[0, 2]
+    assert_equal ["auto expression=smile open:10 smile:6 brow:10 turn:0", "auto led=red/blue/solid face=smile"], result[0, 2]
     assert_equal ["<F:1>\n"], frames.select { |f| f.start_with?("<F:") }
   end
 
@@ -391,12 +392,41 @@ class AutoDemoTest < Picotest::Test
     out(:auto_step)
     @camera.faces = [face(0.4).merge({ mouth_open: 0.3, smile: 0.05, brow: 0.1 })]
     @clock.now = 60_000
-    assert_equal ["auto expression=joy open:30 smile:5 brow:10", "auto chat=ひとつめ", "speak=いいね"], out(:auto_step)
+    assert_equal ["auto expression=joy open:30 smile:5 brow:10 turn:0", "auto chat=ひとつめ", "speak=いいね"], out(:auto_step)
+  end
+
+  def test_the_face_and_the_look_the_model_chose_drive_the_robot
+    build_with_camera
+    @mind.last_choice = { "say" => "いいね", "face" => "joy", "look" => "left" }
+    @camera.faces = [face(0.6)]
+    result = nil
+    frames = frames_of { result = out(:auto_step) }
+    assert_equal [SEEN, GREET[0], "auto ai face=joy look=left", "auto servo=yaw_left=30 pitch_up=10", GREET[1]], result
+    assert_equal ["<F:2>\n"], frames.select { |f| f.start_with?("<F:") }
+  end
+
+  def test_looking_at_the_person_turns_toward_the_face
+    build_with_camera
+    @mind.last_choice = { "say" => "いいね", "face" => "smile", "look" => "person" }
+    @camera.faces = [face(0.6)]
+    assert_equal "auto servo=yaw_right=16 pitch_up=10", out(:auto_step)[3]
+  end
+
+  def test_the_head_follows_the_way_the_face_is_turned
+    build_with_camera
+    @camera.faces = [face(0.4)]
+    out(:auto_step)
+    @clock.now = 60_000
+    @camera.faces = [face(0.4).merge({ turn: -0.2 })]
+    assert_equal "auto servo=yaw_left=20 pitch_up=10", out(:auto_step)[2]
+    @clock.now = 120_000
+    @camera.faces = [face(0.4).merge({ turn: 0.6 })]
+    assert_equal "auto servo=yaw_right=40 pitch_up=10", out(:auto_step)[2]
   end
 
   def test_a_failed_or_empty_correction_keeps_the_text_as_read
     build_with_camera
-    @corrector.reply = ""
+    @mind.reply = ""
     @camera.text = "7ハーサル後"
     assert_equal "auto fixed=7ハーサル後", out(:auto_step)[1]
   end

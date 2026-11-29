@@ -3,18 +3,27 @@ module StackChan
     class Mind
       interface _Session
         def respond: (String prompt, timeout_ms: Integer) -> String?
+        def choose: (String prompt, Hash[String, String | Array[String]] fields, timeout_ms: Integer) -> Hash[String, String]
       end
 
       PERSONA: String
+      BODY_NOTE: String
+      SAY_FIELD: String
+      FACES: Array[String]
+      LOOKS: Array[String]
       CORRECT_INSTRUCTIONS: String
 
       @timeout_ms: Integer
       @correct_timeout_ms: Integer
       @session: _Session?
+      @body: bool
+      @last_choice: Hash[String, String]?
+
+      attr_reader last_choice: Hash[String, String]?
 
       def self.situation: (untyped ctx) -> String
 
-      def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?) -> void
+      def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?, ?body: bool) -> void
       def correct: (String text) -> String?
       def respond: (String prompt, ?Hash[Symbol, String?] ctx) -> String?
 
@@ -38,5 +47,6 @@ module FoundationModel
   class Session
     def initialize: (instructions: String) -> void
     def respond: (String prompt, timeout_ms: Integer) -> String?
+    def choose: (String prompt, Hash[String, String | Array[String]] fields, timeout_ms: Integer) -> Hash[String, String]
   end
 end

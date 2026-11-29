@@ -1,6 +1,6 @@
 App = StackChan.controller do |c|
   c.hold 10_000
-  mind = StackChan::Controller::Mind.new(timeout_ms: 10_000, correct_timeout_ms: 4_000)
+  mind = StackChan::Controller::Mind.new(timeout_ms: 10_000, correct_timeout_ms: 4_000, body: true)
   c.voice mind
 
   auto = StackChan::Controller::AutoDemo.new(
@@ -12,7 +12,7 @@ App = StackChan.controller do |c|
     prompts: ["来てくれた人にあいさつして", "いまの気分をひとことで", "Rubyのいいところをひとつ教えて", "このイベントを楽しむコツは？"],
     ai_every: 5,
     camera: Vision::Camera,
-    corrector: mind
+    mind: mind
   )
 
   show = lambda do |s, name|

@@ -10,6 +10,10 @@ module StackChan
       MOUTH_OPEN    = 0.25
       SMILE         = 0.04
       BROW_LOW      = 0.07
+      TURN_FULL     = 0.4
+      LOOK_YAW      = 30
+      LOOK_PITCH    = 30
+      FACE_NAMES    = %w[neutral smile joy surprised sad angry]
 
       def self.expression(face)
         open  = face[:mouth_open] || 0.0
@@ -24,16 +28,16 @@ module StackChan
       end
 
       def initialize(faces:, lights:, poses:, move_ms: 600, prompts: [], ai_every: nil, camera: nil,
-                     corrector: nil, react_ms: 20_000, clock: -> { Machine.board_millis })
+                     mind: nil, react_ms: 20_000, clock: -> { Machine.board_millis })
         @faces    = faces
         @lights   = lights
         @poses    = poses
         @move_ms  = move_ms
         @prompts  = prompts
         @ai_every = ai_every
-        @camera    = camera
-        @corrector = corrector
-        @react_ms  = react_ms
+        @camera   = camera
+        @mind     = mind
+        @react_ms = react_ms
         @clock    = clock
         reset
       end
@@ -49,13 +53,13 @@ module StackChan
       def step(s)
         @steps += 1
         snap = @camera ? @camera.snapshot : nil
-        mimic = snap && !snap[:faces].empty? ? biggest(snap[:faces]) : nil
-        lines = mimic ? [expression_line(mimic)] : []
-        seen = snap ? look(s, snap) : nil
-        return lines + seen if seen
+        @seen = snap && !snap[:faces].empty? ? biggest(snap[:faces]) : nil
+        lines = @seen ? [expression_line(@seen)] : []
+        reacted = snap ? look(s, snap) : nil
+        return lines + reacted if reacted
         return lines + chat_step(s) if @ai_every && @steps % @ai_every == 0
-        lines << show(s, mimic)
-        lines << move(s) if @clock.call >= @servo_free_at
+        lines << show(s, @seen)
+        lines << (@seen ? turn(s, mirror(@seen)) : move(s)) if @clock.call >= @servo_free_at
         lines
       end
 
@@ -83,6 +87,7 @@ module StackChan
         @react_free_at = 0
         @faces_seen    = 0
         @last_text     = ""
+        @seen          = nil
       end
 
       def look(s, snap)
@@ -102,7 +107,7 @@ module StackChan
       def read(s, raw)
         @react_free_at = @clock.call + @react_ms
         seen = one_line(raw)[0, TEXT_LIMIT]
-        fixed = @corrector ? @corrector.correct(seen) : nil
+        fixed = @mind ? @mind.correct(seen) : nil
         fixed = fixed ? one_line(fixed) : ""
         fixed = seen if fixed.empty?
         s.text(fixed)
@@ -116,9 +121,7 @@ module StackChan
 
       def react(s, prompt, faces)
         @react_free_at = @clock.call + @react_ms
-        lines = []
-        lines << turn(s, toward(faces)) if faces && @clock.call >= @servo_free_at
-        lines.concat(chat(s, prompt))
+        chat(s, prompt, toward(faces))
       end
 
       def biggest(faces)
@@ -129,10 +132,26 @@ module StackChan
 
       def toward(faces)
         face = biggest(faces)
-        offset = ((0.5 - face[:x] - face[:width] / 2.0) * 2 * FACE_YAW_MAX).round
+        aim(((0.5 - face[:x] - face[:width] / 2.0) * 2 * FACE_YAW_MAX).round)
+      end
+
+      def mirror(face)
+        aim((-(face[:turn] || 0.0) / TURN_FULL * FACE_YAW_MAX).round)
+      end
+
+      def aim(offset)
         offset = FACE_YAW_MAX if offset > FACE_YAW_MAX
         offset = -FACE_YAW_MAX if offset < -FACE_YAW_MAX
         offset >= 0 ? { yaw_left: offset, pitch_up: FACE_PITCH } : { yaw_right: -offset, pitch_up: FACE_PITCH }
+      end
+
+      def look_pose(look)
+        return @seen ? toward([@seen]) : aim(0) if look == "person"
+        return aim(0) if look == "front"
+        return { yaw_left: LOOK_YAW, pitch_up: FACE_PITCH } if look == "left"
+        return { yaw_right: LOOK_YAW, pitch_up: FACE_PITCH } if look == "right"
+        return { yaw_left: 0, pitch_up: LOOK_PITCH } if look == "up"
+        nil
       end
 
       def chat_step(s)
@@ -145,10 +164,27 @@ module StackChan
         chat(s, prompt)
       end
 
-      def chat(s, prompt)
-        reply = s.chat(prompt, speak: false)
+      def chat(s, prompt, reflex = nil)
+        asked = @seen ? "#{prompt}\n（目の前の人の表情: #{AutoDemo.expression(@seen)}）" : prompt
+        reply = s.chat(asked, speak: false)
         lines = ["auto chat=#{prompt}"]
+        lines.concat(act(s, reflex))
         lines << "speak=#{reply}" if reply
+        lines
+      end
+
+      def act(s, reflex)
+        choice = @mind ? @mind.last_choice : nil
+        lines = []
+        pose = reflex
+        if choice
+          face = choice["face"]
+          look = choice["look"]
+          s.face(face.to_sym) if FACE_NAMES.include?(face)
+          lines << "auto ai face=#{face} look=#{look}"
+          pose = look_pose(look) || reflex
+        end
+        lines << turn(s, pose) if pose && @clock.call >= @servo_free_at
         lines
       end
 
@@ -171,7 +207,8 @@ module StackChan
         open = percent(face[:mouth_open])
         smile = percent(face[:smile])
         brow = percent(face[:brow])
-        "auto expression=#{AutoDemo.expression(face)} open:#{open} smile:#{smile} brow:#{brow}"
+        turn = percent(face[:turn])
+        "auto expression=#{AutoDemo.expression(face)} open:#{open} smile:#{smile} brow:#{brow} turn:#{turn}"
       end
 
       def percent(value)
