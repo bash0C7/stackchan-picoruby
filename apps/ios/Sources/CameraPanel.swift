@@ -36,12 +36,18 @@ struct CameraPanel: View {
                         Text("camera starting…").foregroundStyle(.white)
                     }
                     GeometryReader { geo in
-                        ForEach(Array(detections.faces.enumerated()), id: \.offset) { _, box in
-                            let rect = place(box, detections, in: geo.size)
+                        ForEach(Array(detections.faces.enumerated()), id: \.offset) { _, face in
+                            let rect = place(face.box, detections, in: geo.size)
                             Rectangle()
                                 .stroke(.green, lineWidth: 3)
                                 .frame(width: rect.width, height: rect.height)
                                 .position(x: rect.midX, y: rect.midY)
+                            Text("open \(percent(face.mouthOpen)) smile \(percent(face.smile)) brow \(percent(face.brow))")
+                                .font(.caption2)
+                                .foregroundStyle(.black)
+                                .padding(2)
+                                .background(.green)
+                                .position(x: rect.midX, y: min(rect.maxY + 10, geo.size.height - 8))
                         }
                         ForEach(Array(detections.texts.enumerated()), id: \.offset) { _, text in
                             let rect = place(text.box, detections, in: geo.size)
@@ -64,6 +70,10 @@ struct CameraPanel: View {
                     .font(.system(.caption, design: .monospaced))
             }
         }
+    }
+
+    private func percent(_ value: Double) -> Int {
+        Int((value * 100).rounded())
     }
 
     private func place(_ box: CGRect, _ detections: Detections, in view: CGSize) -> CGRect {

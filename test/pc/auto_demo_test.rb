@@ -275,7 +275,8 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.4)]
     out(:auto_step)
     @clock.now = 60_000
-    assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], out(:auto_step)
+    assert_equal ["auto led=red/blue/solid face=neutral mimic=open:0,smile:0,brow:0", "auto servo=yaw_left=40 pitch_up=10"],
+                 out(:auto_step)
     assert_equal [StackChan::Controller::AutoDemo::GREET_PROMPT], @voice.asked
   end
 
@@ -287,7 +288,7 @@ class AutoDemoTest < Picotest::Test
     out(:auto_step)
     @camera.faces = [face(0.4)]
     @clock.now = 19_999
-    assert_equal "auto led=green/yellow/blink face=joy", out(:auto_step)[0]
+    assert_equal "auto led=green/yellow/blink face=neutral mimic=open:0,smile:0,brow:0", out(:auto_step)[0]
     @camera.faces = []
     out(:auto_step)
     @camera.faces = [face(0.4)]
@@ -340,6 +341,45 @@ class AutoDemoTest < Picotest::Test
     frames = frames_of { result = out(:auto_step) }
     assert_equal ["auto read=7ハーサル後", "auto fixed=リハーサル後", read_prompt("リハーサル後"), "speak=いいね"], result
     assert_equal 1, frames.select { |f| f.include?("text:リハーサル後") }.size
+  end
+
+  def expression(features)
+    StackChan::Controller::AutoDemo.expression(features)
+  end
+
+  def test_the_expression_comes_from_the_mouth_and_the_brows
+    assert_equal :joy, expression({ mouth_open: 0.3, smile: 0.05, brow: 0.1 })
+    assert_equal :surprised, expression({ mouth_open: 0.3, smile: 0.0, brow: 0.1 })
+    assert_equal :smile, expression({ mouth_open: 0.1, smile: 0.05, brow: 0.1 })
+    assert_equal :sad, expression({ mouth_open: 0.1, smile: -0.05, brow: 0.1 })
+    assert_equal :angry, expression({ mouth_open: 0.1, smile: 0.0, brow: 0.05 })
+    assert_equal :neutral, expression({ mouth_open: 0.1, smile: 0.0, brow: 0.1 })
+  end
+
+  def test_a_face_without_features_reads_as_neutral
+    assert_equal :neutral, expression({ x: 0.4, y: 0.4, width: 0.2, height: 0.2 })
+  end
+
+  def test_a_watched_face_sets_the_robots_expression_instead_of_the_cycle
+    build_with_camera
+    @camera.faces = [face(0.4)]
+    out(:auto_step)
+    @camera.faces = [face(0.4).merge({ mouth_open: 0.1, smile: 0.06, brow: 0.1 })]
+    @clock.now = 60_000
+    result = nil
+    frames = frames_of { result = out(:auto_step) }
+    assert_equal "auto led=red/blue/solid face=smile mimic=open:10,smile:6,brow:10", result[0]
+    assert_equal ["<F:1>\n"], frames.select { |f| f.start_with?("<F:") }
+  end
+
+  def test_the_face_cycle_resumes_where_it_left_off_after_the_face_goes
+    build_with_camera
+    @camera.faces = [face(0.4)]
+    out(:auto_step)
+    @clock.now = 60_000
+    out(:auto_step)
+    @camera.faces = []
+    assert_equal "auto led=green/yellow/blink face=smile", out(:auto_step)[0]
   end
 
   def test_a_failed_or_empty_correction_keeps_the_text_as_read
