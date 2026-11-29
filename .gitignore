@@ -19,5 +19,6 @@ CLAUDE.local.md
 
 /apps/*/Vendor/
 /apps/*/*.xcodeproj/
+/apps/watchos/Info.plist
 
 /.stackchan-usb-serial
