@@ -47,7 +47,7 @@ class IosAppTest < Picotest::Test
   def test_no_button_answers_an_error_to_the_default_speech_sentence
     sentence = "ぼくスタックチャン、かわいいよ"
     IosApp.__send__(:actions, "")
-    names = @lines.map { |l| l.split("\t")[0] } - %w[connect status stop]
+    names = @lines.map { |l| l.split("\t")[0] } - %w[connect status]
     @lines.clear
     failing = names.select do |name|
       reply = @daemon.act(name, sentence)
@@ -80,7 +80,7 @@ class IosAppTest < Picotest::Test
 
   def test_actions_from_the_bridge_list_every_button
     IosApp.__send__(:actions, "")
-assert_equal ["connect\tconnect", "status\tstatus", "stop\tstop", "neutral\tneutral", "smile\tsmile",
+assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\tsmile",
               "joy\tjoy", "surprised\tsurprised", "sad\tsad", "angry\tangry", "led_red\tLED red",
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
@@ -120,12 +120,12 @@ assert_equal ["connect\tconnect", "status\tstatus", "stop\tstop", "neutral\tneut
 
   def test_a_built_in_action_from_the_bridge_runs_without_a_c_frame_around_the_scheduler
     lines = passing_bridge_lines
-    IosApp.__send__(:raw, "<torque:on>")
-    assert_equal ["OK raw"], lines
+    IosApp.__send__(:calibrate, "begin")
+    assert_equal ["OK calibrate begin"], lines
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :stop, :raw, :calibrate, :speak_audio, :joy, :led_red].each do |name|
+    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red].each do |name|
       assert IosApp.respond_to?(name)
     end
   end

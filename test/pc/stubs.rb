@@ -116,16 +116,6 @@ def sleep_ms(ms)
 end
 
 module DRb
-  @stop_service_calls = 0
-  def self.stop_service_calls = @stop_service_calls
-  def self.reset_stop_service_calls
-    @stop_service_calls = 0
-  end
-
-  def self.stop_service
-    @stop_service_calls += 1
-  end
-
   def self.create_socket(uri)
     nil
   end
@@ -142,18 +132,5 @@ unless Object.const_defined?(:Task)
 
     def terminate
     end
-  end
-end
-
-class FakeStoppableBle
-  attr_accessor :on_unsolicited
-  attr_reader :disconnect_calls
-
-  def initialize
-    @disconnect_calls = 0
-  end
-
-  def disconnect
-    @disconnect_calls += 1
   end
 end

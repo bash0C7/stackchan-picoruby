@@ -49,7 +49,7 @@ class WatchosAppTest < Picotest::Test
 
   def test_actions_from_the_bridge_list_every_button
     WatchosApp.__send__(:actions, "")
-    assert_equal ["connect\tconnect", "status\tstatus", "stop\tstop", "face\t顔をかえる", "led_show\tLEDを光らせる",
+    assert_equal ["connect\tconnect", "status\tstatus", "face\t顔をかえる", "led_show\tLEDを光らせる",
                   "head_sweep\tぐるっと"], @lines
   end
 
@@ -81,12 +81,12 @@ class WatchosAppTest < Picotest::Test
 
   def test_a_built_in_action_from_the_bridge_runs_without_a_c_frame_around_the_scheduler
     lines = passing_bridge_lines
-    WatchosApp.__send__(:raw, "<torque:on>")
-    assert_equal ["OK raw"], lines
+    WatchosApp.__send__(:calibrate, "begin")
+    assert_equal ["OK calibrate begin"], lines
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :stop, :raw, :calibrate, :speak_audio, :face].each do |name|
+    [:connect, :status, :calibrate, :speak_audio, :face].each do |name|
       assert WatchosApp.respond_to?(name)
     end
   end

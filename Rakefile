@@ -791,32 +791,6 @@ namespace :r2p2 do
     stackchan_cli('led', side, color, mode) or exit $?.exitstatus
     puts "[smoke] PASS — face=#{face} LED=#{color} #{mode} (side=#{side}) — visual check please"
   end
-
-  desc 'face verify: host golden assert + device BLE write + ACK (FACE=<registered face>)'
-  task :face_verify do
-    face = ENV.fetch('FACE') { abort 'FACE=<name> required for r2p2:face_verify' }
-    abort "no golden for FACE=#{face}" unless File.exist?(File.expand_path("spec/golden/face_#{face}.dump", __dir__))
-
-    Bundler.with_unbundled_env do
-      Dir.chdir(__dir__) do
-        system('bundle', 'exec', 'rake', 'test', 'FILTER=face_golden') or abort "[face_verify] host golden FAIL"
-      end
-    end
-    puts "[face_verify] host golden PASS"
-
-    ENV['FACE'] = face
-    ENV['COLOR'] ||= 'white'
-    ENV['MODE']  ||= 'solid'
-    ENV['SIDE']  ||= 'both'
-    Rake::Task['r2p2:ble_control_smoke'].invoke
-    puts "[face_verify] PASS — face=#{face} host golden matched + device ACK received"
-  end
-
-  desc "smoke test `stackchan calibrate --align-only` (interactive, device connected)"
-  task :ble_calibration_smoke do
-    ensure_no_concurrent_monitor
-    stackchan_cli!('calibration_smoke', 'calibrate', '--align-only')
-  end
 end
 
 PC_APP = ENV["STACKCHAN_PICORUBY_APP"] || File.expand_path("~/Applications/StackchanPico.app")

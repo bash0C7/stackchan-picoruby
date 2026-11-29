@@ -17,7 +17,7 @@ class CliDispatchTest < Picotest::Test
 
     def actions
       @calls << [:actions]
-      [[:connect, nil], [:status, nil], [:stop, nil], [:face, "Face"], [:led, nil]]
+      [[:connect, nil], [:status, nil], [:face, "Face"], [:led, nil]]
     end
 
     def poll_touch
@@ -35,20 +35,15 @@ class CliDispatchTest < Picotest::Test
   class ScriptedCLI < StackChan::Controller::CLI
     attr_reader :lines
 
-    def initialize(daemon, input: [])
+    def initialize(daemon)
       super(daemon)
       @lines = []
-      @input = input
     end
 
     private
 
     def out(s)
       @lines << s
-    end
-
-    def read_line(_prompt)
-      @input.shift
     end
   end
 
@@ -74,7 +69,7 @@ class CliDispatchTest < Picotest::Test
     assert_equal 1, cli.dispatch("nope", [])
     assert_equal [[:act, "nope", []], [:actions]], daemon.calls
     assert_equal ["Usage: stackchan <verb> [args]",
-                  "Verbs: connect, status, stop, raw, calibrate, remote, touch, tui, face, led"], cli.lines
+                  "Verbs: connect, status, calibrate, remote, touch, face, led"], cli.lines
   end
 
   def test_busy_prints_busy_and_exits_8
@@ -92,10 +87,10 @@ class CliDispatchTest < Picotest::Test
   end
 
   def test_an_array_prints_one_line_per_element
-    daemon = ScriptedDaemon.new(results: { "demo" => ok(["[demo] start", "[demo] done\n"]) })
+    daemon = ScriptedDaemon.new(results: { "lines" => ok(["[lines] start", "[lines] done\n"]) })
     cli = ScriptedCLI.new(daemon)
-    assert_equal 0, cli.dispatch("demo", [])
-    assert_equal ["[demo] start", "[demo] done"], cli.lines
+    assert_equal 0, cli.dispatch("lines", [])
+    assert_equal ["[lines] start", "[lines] done"], cli.lines
   end
 
   def test_status_prints_one_key_value_line
@@ -174,13 +169,5 @@ class CliDispatchTest < Picotest::Test
     cli = ScriptedCLI.new(daemon)
     assert_equal 1, cli.dispatch("remote", ["servo", "YL=40"])
     assert_equal ["error: drbble: no reply in 3000 ms"], cli.lines
-  end
-
-  def test_tui_runs_each_line_as_an_action_until_quit
-    daemon = ScriptedDaemon.new(results: { "face" => ok("OK face=joy"), "led" => { status: :busy, out: nil, message: "held" } })
-    cli = ScriptedCLI.new(daemon, input: ["face joy\n", "\n", "led both red solid\n", "q\n", "face sad\n"])
-    assert_equal 0, cli.dispatch("tui", [])
-    assert_equal [[:act, "face", ["joy"]], [:act, "led", ["both", "red", "solid"]]], daemon.calls
-    assert_equal ["OK face=joy", "busy: held"], cli.lines.reject { |l| l.start_with?("commands:") }
   end
 end

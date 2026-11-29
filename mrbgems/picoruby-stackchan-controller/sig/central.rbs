@@ -58,7 +58,6 @@ module StackChan
       def link_lost: () -> bool
       def reset_link: () -> nil
       def connect: () -> self
-      def disconnect: () -> self
       def send: () { (SendBuilder) -> void } -> self
       def raw_send: (String frame) -> self
       def keepalive: () -> Array[Integer]?

@@ -94,28 +94,12 @@ class MacAppTest < Picotest::Test
     assert_equal ["<F:1,text:stub返答:こんにちは>\n"], @radio.rx_frames
   end
 
-  def test_demo_of_one_second_has_no_step
-    assert_equal ok(["[demo] start", "[demo] done"]), act("demo", "--duration", "1")
-    assert_equal ["<L:1,R:255,G:0,B:0,S:R,M:b>\n", "<L:1,R:0,G:0,B:255,S:L,M:p>\n", "<text:ぼくスタックチャン！>\n",
-                  "<F:0>\n", "<L:1,R:0,G:0,B:0,S:B,M:o>\n", "<YL:0,PU:0,T:800>\n",
-                  "<text:タッチしてみて>\n"], @radio.rx_frames
-  end
-
-  def test_demo_of_three_seconds_has_two_steps
-    assert_equal ok(["[demo] start", "[demo] done"]), act("demo", "--duration", "3")
-    assert_equal ["<L:1,R:255,G:0,B:0,S:R,M:b>\n", "<L:1,R:0,G:0,B:255,S:L,M:p>\n", "<text:ぼくスタックチャン！>\n",
-                  "<F:2>\n", "<L:1,R:255,G:0,B:0,S:R,M:b>\n", "<L:1,R:0,G:0,B:255,S:L,M:p>\n", "<YL:60,PU:30,T:800>\n",
-                  "<F:1>\n", "<L:1,R:255,G:255,B:0,S:R,M:p>\n", "<L:1,R:255,G:0,B:255,S:L,M:s>\n", "<YR:60,PU:30,T:800>\n",
-                  "<F:0>\n", "<L:1,R:0,G:0,B:0,S:B,M:o>\n", "<YL:0,PU:0,T:800>\n",
-                  "<text:タッチしてみて>\n"], @radio.rx_frames
-  end
-
   def test_the_app_holds_the_link_for_ten_seconds
     assert_equal 10_000, App.hold_ms
   end
 
-  def test_the_app_declares_face_led_servo_torque_selftest_say_chat_and_demo
+  def test_the_app_declares_face_led_servo_torque_selftest_say_and_chat
     names = App.actions.map { |pair| pair[0] }
-    assert_equal [:connect, :status, :stop, :face, :led, :servo, :torque, :selftest, :say, :chat, :demo], names
+    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :say, :chat], names
   end
 end

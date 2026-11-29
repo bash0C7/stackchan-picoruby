@@ -92,7 +92,7 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      app by the Rakefile before compiling app.mrb.
 apps/mac/app.rb      The Mac's behaviour: one `StackChan.controller do |c|
                      ... end` naming the CLI's actions (face, led, servo,
-                     torque, selftest, say, chat, demo), the link hold time
+                     torque, selftest, say, chat), the link hold time
                      and the reply handler.
 apps/ios/            The iPhone app: app.rb (one `StackChan.controller`) plus
                      the Swift shell and XcodeGen project.yml.
@@ -121,8 +121,8 @@ test-host/                 CRuby tests for the code rake runs: the Rakefile,
 acceptance/                The pre-merge device check: lock.yml pins the one
                            firmware, runner.rb and ops.rb drive it, results/
                            holds the reports.
-tools/                     Measurement and demo scripts, the dependency guard
-                           and the push hook.
+tools/                     The dependency guard, the push and device hooks and
+                           the AOT setup script.
 lib/                       Ruby the Rakefile uses: the picomodem uploader
                            (lib/deploy/), board and lock lookup, QEMU gate,
                            flash identity and the launchd lifecycle.
@@ -253,7 +253,7 @@ foreground, and the Mac cannot wake it.
 
 ```bash
 bundle exec rake picotest:build        # host picoruby VM from build_config/picoruby-test.rb
-bundle exec rake test                  # rigor:check, then picotest: device / pc / sidecar / tools / aot suites and each gem's own
+bundle exec rake test                  # rigor:check, then picotest: device / pc / sidecar / aot suites and each gem's own
 SUITE=pc FILTER=central bundle exec rake test   # one suite, test files whose name contains FILTER
 bundle exec rake test:host             # the code rake runs (test-host/)
 ```
@@ -296,8 +296,8 @@ instructions) and returns the reply or nil after 60 s; `synthesize(text, gain,
 rate)` runs `say` (also cut at 60 s) and returns mu-law or nil.
 
 `stackchan` only attaches to the running daemon. Its verbs are the actions
-declared in `apps/mac/app.rb` plus the built-ins `connect`, `status`, `stop`,
-`raw`, `calibrate`, `remote`, `touch` and `tui`; `stackchan` with no verb
+declared in `apps/mac/app.rb` plus the built-ins `connect`, `status`,
+`calibrate`, `remote` and `touch`; `stackchan` with no verb
 lists them, which needs the daemon running:
 
 ```bash
@@ -311,10 +311,7 @@ pc/stackchan-pico/bin/stackchan torque on                # off lets you move the
 pc/stackchan-pico/bin/stackchan say "ぼくスタックチャンだよ"   # speaks + shows subtitle on LCD (first 19 chars)
 pc/stackchan-pico/bin/stackchan chat "おはよう"          # Apple Foundation Model reply + face + subtitle
 pc/stackchan-pico/bin/stackchan touch listen --count 1 --timeout 30   # prints `touch zone=0 (back)` per tap
-pc/stackchan-pico/bin/stackchan demo                     # scripted intro: speak + face + servo + LED cycling
-pc/stackchan-pico/bin/stackchan tui                      # one action per line
 pc/stackchan-pico/bin/stackchan calibrate --align-only   # torque off → operator aligns forward → torque on
-pc/stackchan-pico/bin/stackchan stop                     # the daemon exits
 ```
 
 `status` prints one line of `key=value` pairs: `link` (`released`, `held`,
@@ -327,9 +324,8 @@ controller or unreachable`). With the backends down every verb prints how to
 start them and exits 1, except `status`, which exits 0. A verb has no time
 limit, so against a wedged daemon it hangs.
 
-`stop` asks the daemon to exit and prints "daemon stopped". launchd leaves it
-down (`KeepAlive` restarts only an abnormal exit) but the plist stays, so it
-returns at the next login; `pc:down` is the way to stop the backends.
+launchd restarts the daemon only after an abnormal exit (`KeepAlive`); `pc:down`
+stops the backends.
 
 The link is held only while it is in use:
 
@@ -371,47 +367,11 @@ on-device visual feedback. It prints `touch zone=N (back|right|left)` per
 tap, exits 0 after `--count` taps, and exits 1 on `--timeout` seconds or when
 the link is released.
 
-### Interactive servo console
-
-`stackchan tui` reads one action per line with its arguments, the same words
-as on the command line (`face joy`, `servo --yaw-left 50 --time 500`,
-`torque off`); `h` lists the verbs and `q` quits.
-
 ### Calibration
 
 ```bash
 pc/stackchan-pico/bin/stackchan calibrate --align-only   # daily startup: torque off → align forward → torque on
 pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-pose anchor recal, prints constants
-```
-
-### Ambient demo (event/booth idle loop)
-
-Two scripts on the Mac VM drive an unattended idle demo against the running
-`stackchan` daemon, with no AI:
-
-```bash
-tools/ambient_demo.zsh                                                    # random LED colors + occasional face/head moves
-vendor/R2P2-darwin/build/host/bin/picoruby tools/phrase_announcer.rb "$PWD"   # speaks one of a fixed set of phrases every 30s
-```
-
-`ambient_demo.zsh` runs `tools/ambient_demo.rb`, which connects (retrying
-every 3 s while the robot is busy, giving up on any other failure), engages
-torque, then loops forever: LED color/side/mode changes every 4-9s, face
-flips between smile/joy every 12-25s, and the head moves to a random
-yaw/pitch every 30-70s. Ctrl-C or `kill` on the zsh stops it and leaves the
-robot at rest — LEDs off, face neutral, servo centered, torque off.
-
-`phrase_announcer.rb` speaks a random entry of its `PHRASES` every 30s via
-`stackchan say --gain 0.175`; edit `PHRASES` for the venue.
-
-Run both in the background and stop them together when done:
-
-```bash
-mkdir -p /tmp/stackchan-picoruby-debug
-tools/ambient_demo.zsh >> /tmp/stackchan-picoruby-debug/ambient_demo.log 2>&1 &
-vendor/R2P2-darwin/build/host/bin/picoruby tools/phrase_announcer.rb "$PWD" >> /tmp/stackchan-picoruby-debug/phrase_announcer.log 2>&1 &
-# later:
-kill %1 %2
 ```
 
 ## Capabilities
@@ -482,43 +442,6 @@ controlled by the macOS-side `--gain` parameter (default 0.05). Nothing clips
 digitally at any gain — `say` peaks around 19900 of full scale and neither the
 resample nor the mu-law encode reaches the rails — so audible break-up means the
 speaker is being overdriven, and the fix is amplitude, not the codec.
-
-## Latency
-
-A `face` command over BLE takes 0.16 s (neutral) to 0.21 s (joy), median of
-eight rounds. `led` travels the same path and draws nothing: 0.18 s. The faces
-sit at that floor, close to the BLE round trip.
-
-Numbers drift 15-25% between sessions; only compare runs from the same
-session. `ROUNDS=8 tools/face_profile.zsh` produces the table.
-
-| face | seconds |
-|---|---|
-| neutral | 0.16 |
-| surprised | 0.16 |
-| angry | 0.17 |
-| smile | 0.18 |
-| sad | 0.18 |
-| joy | 0.21 |
-| `led` (floor) | 0.18 |
-
-Drawing cost follows primitive count; `picoruby-ili9342` issues the address
-window, RAMWR and pixel stream from C, one call per shape. Neither pixel
-count nor `SPI#write` count explains it.
-
-Two device-only constraints bind anything that goes back onto the draw path in
-Ruby:
-
-- The mruby VM task has an 8 KB stack; a construct that yields a block from
-  C (`Array.new(n) { }`, `String#dup`) nests the VM and costs ~3.1 KB. Inside
-  a drawing path that is a boot loop (`stack overflow in task picoruby_task`).
-- `String#[]=` copies in proportion to the receiver, not the slice. Splicing
-  rows into one 20 KB buffer costs ~2.5 ms each; per-row strings avoid it.
-
-A third constraint binds the C side: `picoruby-spi`'s ESP32 port creates the
-bus with `max_transfer_sz` left at 0 and DMA on, so `esp_driver_spi` allocates
-a single DMA descriptor and rejects any transfer over 4092 bytes. The driver's
-pixel chunk is 1024 pixels (2048 bytes) to stay under it.
 
 ## Hardware
 
@@ -651,10 +574,8 @@ BLE support (`mrbgems/picoruby-ble/`), on two lines:
   `Kernel#extern`, and `picoruby-i2s`.
 - The Apple line (what R2P2-darwin fetches) — the macOS (CoreBluetooth) central/peripheral port used by
   `pc/stackchan-pico`'s BLE central and `vendor/R2P2-darwin`. The central
-  role can receive a GAP disconnect but has no call to initiate one —
-  `StackChan::Controller::Central#disconnect` in
-  `mrbgems/picoruby-stackchan-controller` is therefore a local-state-only
-  no-op. The port itself gives back a connection the decoder abandoned: a
+  role can receive a GAP disconnect but has no call to initiate one. The port itself gives back a connection the decoder
+  abandoned: a
   connect still pending when a scan ends, and whatever is still held when
   the next scan starts. An ACK timeout on a live link does not drop the
   link; the robot frees it `release_after` (15 s in `apps/robot/app.rb`)

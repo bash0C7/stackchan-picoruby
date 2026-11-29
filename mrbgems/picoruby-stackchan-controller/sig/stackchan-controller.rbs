@@ -50,8 +50,6 @@ module StackChan
 
     def connect: (?untyped arg) -> Daemon::act_result
     def status: (?untyped arg) -> Daemon::act_result
-    def stop: (?untyped arg) -> Daemon::act_result
-    def raw: (?untyped arg) -> Daemon::act_result
     def calibrate: (?untyped arg) -> Daemon::act_result
     def speak_audio: (?untyped arg) -> Daemon::act_result
 

@@ -1,7 +1,7 @@
 ---
 name: stackchan-device-app
 description: Deploy, iterate, recover, reset, wipe, or smoke-test the CoreS3 robot app (apps/robot/app.rb or robot engine gem) via PicoModem/BLE. Use when pushing app.mrb changes, recovering autostart, or verifying BLE/face behavior on hardware.
-argument-hint: "[iterate|deploy|upload|cold-recovery|reset|wipe|ble-smoke|face-verify] [SRC=apps/robot/app.rb] [FACE=joy]"
+argument-hint: "[iterate|deploy|upload|cold-recovery|reset|wipe|ble-smoke] [SRC=apps/robot/app.rb] [FACE=joy]"
 context: fork
 model: haiku
 effort: low
@@ -71,13 +71,6 @@ set -o pipefail
 FACE=${FACE:-joy} COLOR=${COLOR:-} MODE=${MODE:-} SIDE=${SIDE:-} bundle exec rake r2p2:ble_control_smoke 2>&1 | tee /tmp/stackchan-picoruby-debug/ble-smoke-${FACE:-joy}.log
 ```
 Pass marker: `[smoke] PASS` (report line verbatim).
-
-### `face-verify`
-```sh
-set -o pipefail
-FACE=${FACE:-joy} bundle exec rake r2p2:face_verify 2>&1 | tee /tmp/stackchan-picoruby-debug/face-verify-${FACE:-joy}.log
-```
-Pass marker: both `[face_verify]` PASS lines verbatim (host golden + device BLE leg).
 
 ## On Failure
 

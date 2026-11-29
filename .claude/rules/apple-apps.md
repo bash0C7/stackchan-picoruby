@@ -13,7 +13,7 @@ paths:
 
 - `apps/ios/app.rb`・`apps/watchos/app.rb`は`App = StackChan.controller do |c| … end` 1つだけのDSLファイル。
 - bridgeは`App.__send__(method, String)`を呼んでstdoutを返すだけ。controllerは最初のcallでplatform centralに自己wireし、全action（built-in含む）を実methodとして定義する（`Controller#define_action`）。`method_missing`受けにすると`__send__`がC関数呼び出しになりBLE通知が届かない。
-- `actions`は引数付き呼び出しで`name<TAB>label`を1行ずつ出す。Swift（`Sources/`）はその行から1 action 1ボタンを生成する（`connect`はtoolbar、`stop`は非表示）。iOSはtext fieldの内容を引数に渡し、SpeakはAVSpeechのμ-law hexをbuilt-in `speak_audio`へ渡す。
+- `actions`は引数付き呼び出しで`name<TAB>label`を1行ずつ出す。Swift（`Sources/`）はその行から1 action 1ボタンを生成する（`connect`はtoolbar）。iOSはtext fieldの内容を引数に渡し、SpeakはAVSpeechのμ-law hexをbuilt-in `speak_audio`へ渡す。
 - bridgeは1sごとに`tick`を呼ぶ。
 - `-StackchanBatch "<verb args>;…"`起動時はVM open後に各行を順に呼び、出力各行を`[batch] <line>`、末尾に`[batch] end`を出してexit 0。`vm_call`は呼び出し中にprocess全体のstdout/stderrを取り込むため、batch行はVMの直列queue上で書く（別thread出力は実行中callか`tick`に混ざる）。
 

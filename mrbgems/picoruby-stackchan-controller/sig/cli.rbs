@@ -11,7 +11,6 @@ module StackChan
 
       BUILTIN_VERBS: Array[String]
       TOUCH_POLL_MS: Integer
-      TUI_HELP: String
       NOT_RUNNING_MESSAGE: String
 
       @daemon: _Daemon
@@ -39,8 +38,6 @@ module StackChan
       def print_out: (untyped value) -> void
       def verb_remote: (Array[String] args) -> Integer
       def verb_touch: (Array[String] args) -> Integer
-      def verb_tui: () -> Integer
-      def read_line: (String prompt) -> String?
       def verb_calibrate: (Array[String] args) -> Integer
       def calibrate_align: (bool skip_torque) -> Integer
       def calibrate_full: (Integer samples, Symbol fmt, bool engage, bool skip_torque) -> Integer

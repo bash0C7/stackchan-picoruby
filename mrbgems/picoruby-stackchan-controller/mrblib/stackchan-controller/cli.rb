@@ -1,9 +1,8 @@
 module StackChan
   class Controller
     class CLI
-      BUILTIN_VERBS = %w[connect status stop raw calibrate remote touch tui]
+      BUILTIN_VERBS = %w[connect status calibrate remote touch]
       TOUCH_POLL_MS = 200
-      TUI_HELP = "commands: <verb> [args] (one action per line) / h / q"
 
       def self.run(argv, host: "127.0.0.1", port: 8787)
         verb, *args = argv
@@ -47,7 +46,6 @@ module StackChan
         when "calibrate" then verb_calibrate(args)
         when "remote"    then verb_remote(args)
         when "touch"     then verb_touch(args)
-        when "tui"       then verb_tui
         else                  report(@daemon.act(verb, args))
         end
       end
@@ -147,27 +145,6 @@ module StackChan
             sleep_ms TOUCH_POLL_MS
           end
         end
-      end
-
-      def verb_tui
-        out TUI_HELP
-        while (line = read_line("\nstackchan> "))
-          words = line.strip.split(" ")
-          verb = words.shift
-          next if verb.nil?
-          case verb
-          when "q", "quit", "exit" then break
-          when "h", "help"         then usage
-          else                          report(@daemon.act(verb, words))
-          end
-        end
-        0
-      end
-
-      def read_line(prompt)
-        $stdout.write(prompt)
-        $stdout.flush
-        gets
       end
 
       def verb_calibrate(args)

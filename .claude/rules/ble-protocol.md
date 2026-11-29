@@ -21,12 +21,12 @@ paths:
 
 ## Frame語彙・姿勢・音声・CLI
 
-- frame語彙（`command`のHash key / CLI `raw`文字列）: `yaw`は`<YL:0..100>`/`<YR:0..100>`（排他、YL優先）、`pitch`は`<PU:0..100>`（上のみ）、`timing`は`<T:ms>`か`<V:speed>`。稀に`<torque:on|off>`、`<selftest:run>`、`<read:pos>`（`calibrate`用）。
+- frame語彙（`command`のHash key）: `yaw`は`<YL:0..100>`/`<YR:0..100>`（排他、YL優先）、`pitch`は`<PU:0..100>`（上のみ）、`timing`は`<T:ms>`か`<V:speed>`。稀に`<torque:on|off>`、`<selftest:run>`、`<read:pos>`（`calibrate`用）。
 - cold-bootはtorque OFF+`Face::Closed`。正面に合わせて`<torque:on>`する。
-- **位置detailの意味**: `<YL_actual:N,PU_actual:N>`（右向き`<YR_actual:N,PU_actual:N>`）は**受信時点の姿勢**（移動後ではない）。`unknown`=キャリブレーション要。移動後の値には`<read:pos>`（`<yaw_raw:N,pitch_raw:N>`）か次コマンドのdetailを使う。CLI `raw` verbはdetailを捨てて`OK raw`だけ返す。
+- **位置detailの意味**: `<YL_actual:N,PU_actual:N>`（右向き`<YR_actual:N,PU_actual:N>`）は**受信時点の姿勢**（移動後ではない）。`unknown`=キャリブレーション要。移動後の値には`<read:pos>`（`<yaw_raw:N,pitch_raw:N>`）か次コマンドのdetailを使う。
 - **audio**: `audio_begin`→2048Bずつ`audio_chunk`→`audio_play`（予約だけして返り、reply送出後の次`LinkLoop#tick`で再生）→再生時間（`n/8` ms+400ms+600ms）待って`audio_done`を500msごとにpoll。上限は`3300 + N*6/5` ms（30s〜180sにclamp、`Central#audio_done_timeout_ms`）。
 - **CLIとController engine**:
-  - built-in actionは`connect`/`status`/`stop`/`raw`/`calibrate`/`speak_audio`（`Controller::BUILTINS`）。`remote`/`touch`/`tui`はCLI専用verb（`CLI::BUILTIN_VERBS`）。
+  - built-in actionは`connect`/`status`/`calibrate`/`speak_audio`（`Controller::BUILTINS`）。`remote`/`touch`はCLI専用verb（`CLI::BUILTIN_VERBS`）。
   - face名は`angry / joy / neutral / sad / smile / surprised`（`FrameCodec::FACE_INDICES`）。`closed`はBLE indexを持たず`<torque:off>`で出る。
   - exit code: `6`=calibration needed、`7`=verify fail、`8`=busy（別centralが握っているか到達不能、次actionでだけ再接続試行）。
   - `stackchan remote servo YL=50 PU=30 T=500`はfront直接呼び出し（1行目`?`でexit 1）。`stackchan touch listen --count N --timeout SEC`は`touch zone=N (back|right|left)`を出しN回でexit 0、timeoutまたはlink解放でexit 1。
@@ -44,4 +44,4 @@ paths:
 - **環境切り分け・計測**:
   - Mac BLE検証は`stackchan` CLIで自律実行する（人にiPhoneを頼まない）。scanで見えない・古いGATT表を使う時は`sudo pkill bluetoothd`。
   - BLE検証中にserial monitorを並走させない（port openのDTR/RTSでdeviceがresetする）。
-  - レイテンシは同一セッション内2点でのみ比較する（セッション間で15〜25%ぶれる）。描画コストはprimitive数に比例し`SPI#write`回数では説明できない。計測は`tools/latency_baseline.zsh`+`tools/latency_summary.rb`、face別は`tools/face_profile.zsh`。
+  - レイテンシは同一セッション内2点でのみ比較する（セッション間で15〜25%ぶれる）。描画コストはprimitive数に比例し`SPI#write`回数では説明できない。

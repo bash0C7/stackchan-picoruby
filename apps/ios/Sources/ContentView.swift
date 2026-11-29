@@ -8,7 +8,7 @@ struct AppAction: Identifiable {
     static func parse(_ listing: String) -> [AppAction] {
         listing.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-            guard parts.count == 2, parts[0] != "connect", parts[0] != "stop" else { return nil }
+            guard parts.count == 2, parts[0] != "connect" else { return nil }
             return AppAction(name: parts[0], label: parts[1])
         }
     }

@@ -92,7 +92,7 @@ class RevertGuard
 
   def suite_of(path)
     case path
-    when %r{\Atest/(device|pc|sidecar|tools)/} then $1
+    when %r{\Atest/(device|pc|sidecar)/} then $1
     when %r{\Aaot/test/} then "aot"
     when %r{\Amrbgems/picoruby-([^/]+)/test/} then $1
     end

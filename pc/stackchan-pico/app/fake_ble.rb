@@ -13,11 +13,6 @@ class FakeBleClient
     self
   end
 
-  def disconnect
-    @connected = false
-    self
-  end
-
   def connected?
     @connected
   end

@@ -5,7 +5,6 @@ module StackChan
         include Session::_Central
         def connected?: () -> bool
         def lost?: () -> bool
-        def disconnect: () -> untyped
       end
 
       interface _Token
@@ -29,7 +28,6 @@ module StackChan
       TICK_MS: Integer
       TOUCH_ZONE_NAMES: Hash[Integer, Symbol]
       FALLBACK_CHAT_PHRASE: String
-      SHUTDOWN_WAIT_MS: Integer
       LISTEN_CAP: Integer
       CONNECTED_LINE: String
 
@@ -48,8 +46,6 @@ module StackChan
       @acting: Integer
       @actions: Hash[Symbol, Controller::declared]
       @server_task: _Job?
-      @tick_task: _Job?
-      @shutdown_task: untyped
 
       attr_reader session: Session
       attr_reader reply_handlers: Array[^(Session, String) -> void]
@@ -72,7 +68,6 @@ module StackChan
       def unlocked: [T] () { () -> T } -> T
       def start: () -> self
       def join: () -> untyped
-      def stop: () -> true
       def status: () -> Hash[Symbol, untyped]
       def actions: () -> Controller::listing
       def act: (Symbol | String name, ?untyped arg) -> act_result

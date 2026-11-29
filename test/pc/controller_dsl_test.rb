@@ -88,13 +88,13 @@ class ControllerDslTest < Picotest::Test
   end
 
   def test_actions_lists_the_button_built_ins_then_the_declared_actions_in_order
-    assert_equal [[:connect, nil], [:status, nil], [:stop, nil], [:face, "Face"], [:chatty, nil], [:probe, nil], [:parse, nil]], @app.actions
+    assert_equal [[:connect, nil], [:status, nil], [:face, "Face"], [:chatty, nil], [:probe, nil], [:parse, nil]], @app.actions
     assert_equal @app.actions, @daemon.actions
   end
 
   def test_actions_from_the_bridge_prints_one_name_and_label_line_per_action
     assert_equal @app.actions, @app.__send__(:actions, "")
-    assert_equal ["connect\tconnect", "status\tstatus", "stop\tstop", "face\tFace", "chatty\tchatty", "probe\tprobe",
+    assert_equal ["connect\tconnect", "status\tstatus", "face\tFace", "chatty\tchatty", "probe\tprobe",
                   "parse\tparse"], @lines
   end
 
@@ -264,11 +264,6 @@ class ControllerDslTest < Picotest::Test
     assert_equal({ status: :ok, out: "Connected; dRuby pair bound", message: nil }, @app.act(:connect, []))
     assert_equal 1, @daemon.status[:connects]
     assert_equal [], @radio.rx_frames
-  end
-
-  def test_raw_writes_the_frame
-    assert_equal "OK raw", @app.act(:raw, ["<F:1>"])[:out]
-    assert_equal ["<F:1>\n"], @radio.rx_frames
   end
 
   def test_calibrate_phases
