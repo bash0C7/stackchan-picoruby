@@ -53,6 +53,7 @@ module StackChan
       @last_text: String
       @seen: face_box?
       @last_pose: pose?
+      @reply: String?
 
       def initialize: (
         faces: Array[Stackchan::BLE::FrameCodec::face_name],

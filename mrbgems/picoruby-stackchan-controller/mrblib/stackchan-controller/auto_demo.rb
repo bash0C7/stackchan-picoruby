@@ -55,7 +55,7 @@ module StackChan
         lines = @seen ? [expression_line(@seen)] : []
         reacted = snap ? look(s, snap) : nil
         return lines + reacted if reacted
-        return ["auto watching"] if @camera && !@seen
+        return ["auto watching state=#{snap[:state]} seq=#{snap[:seq]}"] if snap && !@seen
         return lines + chat_step(s) if @ai_every && @steps % @ai_every == 0
         lines << show(s, @seen)
         if @seen
@@ -97,7 +97,8 @@ module StackChan
 
       def track(s, pose)
         return nil if pose == @last_pose || @clock.call < @servo_free_at
-        turn(s, pose, 0)
+        line = turn(s, pose, 0)
+        "#{line} robot=#{@reply.to_s.chomp}"
       end
 
       def look(s, snap)
@@ -212,7 +213,7 @@ module StackChan
       end
 
       def turn(s, pose, rest_ms = SERVO_REST_MS)
-        s.servo(yaw_left: pose[:yaw_left], yaw_right: pose[:yaw_right], pitch_up: pose[:pitch_up], time_ms: @move_ms)
+        @reply = s.servo(yaw_left: pose[:yaw_left], yaw_right: pose[:yaw_right], pitch_up: pose[:pitch_up], time_ms: @move_ms)
         @servo_free_at = @clock.call + @move_ms + rest_ms
         @last_pose = pose
         parts = []

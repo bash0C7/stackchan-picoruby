@@ -23,12 +23,14 @@ class AutoDemoTest < Picotest::Test
   end
 
   class StubCamera
-    attr_accessor :faces, :text
+    attr_accessor :faces, :text, :state, :seq
     attr_reader :calls
 
     def initialize
       @faces = []
       @text  = ""
+      @state = "running"
+      @seq   = 0
       @calls = []
     end
 
@@ -41,7 +43,7 @@ class AutoDemoTest < Picotest::Test
     end
 
     def snapshot
-      { state: "running", faces: @faces, text: @text, seq: 0 }
+      { state: @state, faces: @faces, text: @text, seq: @seq }
     end
   end
 
@@ -245,6 +247,28 @@ class AutoDemoTest < Picotest::Test
     { x: x, y: 0.4, width: width, height: width }
   end
 
+  def order(line)
+    line.split(" robot=")[0]
+  end
+
+  def test_following_the_face_shows_what_the_robot_answered
+    build_with_camera
+    @camera.faces = [face(0.4)]
+    out(:auto_step)
+    @clock.now = 60_000
+    @camera.faces = [face(0.4).merge({ turn: -0.2 })]
+    line = out(:auto_step)[2]
+    assert_equal "auto servo=yaw_left=20 pitch_up=10", order(line)
+    assert_equal true, line.include?(" robot=<YL_actual:")
+  end
+
+  def test_watching_shows_the_camera_state_and_how_many_frames_it_analysed
+    build_with_camera
+    @camera.state = "stopped"
+    @camera.seq = 42
+    assert_equal ["auto watching state=stopped seq=42"], out(:auto_step)
+  end
+
   def test_start_and_stop_drive_the_camera
     build_with_camera
     out(:auto_stop)
@@ -265,7 +289,7 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.0, 0.1).merge({ turn: 0.4 }), face(0.7, 0.3).merge({ turn: -0.2 })]
     out(:auto_step)
     @clock.now = 60_000
-    assert_equal "auto servo=yaw_left=20 pitch_up=10", out(:auto_step)[2]
+    assert_equal "auto servo=yaw_left=20 pitch_up=10", order(out(:auto_step)[2])
   end
 
   def test_a_face_that_stays_is_greeted_once
@@ -273,8 +297,9 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.4)]
     out(:auto_step)
     @clock.now = 60_000
-    assert_equal [SEEN, "auto led=red/blue/solid face=neutral", "auto servo=yaw_left=0 pitch_up=10"],
-                 out(:auto_step)
+    result = out(:auto_step)
+    assert_equal [SEEN, "auto led=red/blue/solid face=neutral"], result[0, 2]
+    assert_equal "auto servo=yaw_left=0 pitch_up=10", order(result[2])
     assert_equal ["#{StackChan::Controller::AutoDemo::GREET_PROMPT}\n（目の前の人の表情: neutral）"], @voice.asked
   end
 
@@ -299,7 +324,7 @@ class AutoDemoTest < Picotest::Test
     @camera.text = "Ruby"
     assert_equal ["auto read=Ruby", "auto fixed=Ruby", read_prompt("Ruby"), "speak=いいね"], out(:auto_step)
     @clock.now = 60_000
-    assert_equal ["auto watching"], out(:auto_step)
+    assert_equal ["auto watching state=running seq=0"], out(:auto_step)
   end
 
   def test_reading_text_does_not_move_the_head
@@ -375,7 +400,7 @@ class AutoDemoTest < Picotest::Test
     build_with_camera
     result = nil
     frames = frames_of { result = out(:auto_step) }
-    assert_equal ["auto watching"], result
+    assert_equal ["auto watching state=running seq=0"], result
     assert_equal [], frames
   end
 
@@ -388,7 +413,7 @@ class AutoDemoTest < Picotest::Test
     out(:auto_step)
     @clock.now = 60_700
     @camera.faces = [face(0.4).merge({ turn: 0.2 })]
-    assert_equal "auto servo=yaw_right=20 pitch_up=10", out(:auto_step)[2]
+    assert_equal "auto servo=yaw_right=20 pitch_up=10", order(out(:auto_step)[2])
     @clock.now = 61_400
     assert_equal 2, out(:auto_step).size
   end
@@ -421,10 +446,10 @@ class AutoDemoTest < Picotest::Test
     out(:auto_step)
     @clock.now = 60_000
     @camera.faces = [face(0.4).merge({ turn: -0.2 })]
-    assert_equal "auto servo=yaw_left=20 pitch_up=10", out(:auto_step)[2]
+    assert_equal "auto servo=yaw_left=20 pitch_up=10", order(out(:auto_step)[2])
     @clock.now = 120_000
     @camera.faces = [face(0.4).merge({ turn: 0.6 })]
-    assert_equal "auto servo=yaw_right=40 pitch_up=10", out(:auto_step)[2]
+    assert_equal "auto servo=yaw_right=40 pitch_up=10", order(out(:auto_step)[2])
   end
 
   def test_a_failed_or_empty_correction_keeps_the_text_as_read
