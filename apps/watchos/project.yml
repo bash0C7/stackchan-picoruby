@@ -22,6 +22,11 @@ targets:
     dependencies:
       - package: PicoBLEDarwin
         embed: true
+    info:
+      path: Info.plist
+      properties:
+        WKBackgroundModes:
+          - physical-therapy
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: Sources/WatchStackchan-Bridging-Header.h

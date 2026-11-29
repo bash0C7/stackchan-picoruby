@@ -5,7 +5,6 @@ paths:
   - "pc/**/*.rb"
   - "aot/**/*.rb"
   - "test/**/*.rb"
-  - "tools/**/*.rb"
 ---
 
 # PicoRuby規約と実測済みVM制約
@@ -31,4 +30,4 @@ paths:
   - 名前で呼ばれる側（iOS/watchOS bridgeが`App.__send__`で呼ぶcontroller、`DRbBle::Responder`が`send`で呼ぶrobotの`Remote`）はその名前を実methodとして定義する（`Controller#define_action`、`Remote#define_handler`）。robotではC関数呼び出しがVMをもう1段積む。
   - hostでは`Task.pass`するradio（`test/pc/passing_radio.rb`）と`Task.pass`するhandler（`test/device/drb_channel_test.rb`）で回帰検出する。
 - **Mac VM（controllerコード）の制約**: Mutex/Threadは無い（timesliceの`Task`と`Task::Queue`）。drbはkwargs（Hash引数）もremote blockも運ばない（pollする）。`system`はbackgroundにもredirectにもできない（backendはlaunchd起動）。regexpに`|`選択が無い。`gsub`/`sub`はmultibyteを誤る（`each_char`を使う）。引数無し`module_function`は効かない。
-- **`Task.new`の`self`**: `Task.new`のblockは`self`がトップレベルの`main`で走る。block内で使うreceiverやinstance変数は先にlocal変数へ取ってから渡す（`Daemon#start_tick` / `#stop`）。
+- **`Task.new`の`self`**: `Task.new`のblockは`self`がトップレベルの`main`で走る。block内で使うreceiverやinstance変数は先にlocal変数へ取ってから渡す（`Daemon#start_tick`）。

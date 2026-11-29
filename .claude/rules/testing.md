@@ -13,9 +13,9 @@ paths:
 ## picotest Suite注入の仕組み
 
 - **device suite（`test/device/`）**: `test/picotest/harness.rb`がfakes（`test/fake_*.rb`）+stub（`test/picotest/stubs.rb`）+robot gemのmrblib（`peripheral.rb`除く）+scservo source+`apps/robot/app.rb`をhost VMに注入する。appはCRuby側でprismがtop-level `require`を落とし、`RobotApp.robot`に包み、`StackChan::Robot#run`をself返却stubに差し替えて読ませる（`test/device/app_test.rb`がfakeにwireして検証）。`picoruby-drb`はmrblibをsource注入、AOT kernelは`aot/kernels`のRuby、`multicore`は`test/fake_multicore.rb`を注入。
-- **pc suite（`test/pc/`）**: `mrbgems/picoruby-stackchan-controller`のmrblibと`apps/mac/app.rb`をそのままsource注入。`apps/ios/app.rb`/`apps/watchos/app.rb`は各testが`App`定数名だけ変えて`load`。`test/pc/stubs.rb`+`FakeRadio`（切断・拒否模擬）/`FakeRobotRadio`+時計注入で回す。`PICOTEST_VM=`で別VM指定可。
+- **pc suite（`test/pc/`）**: `mrbgems/picoruby-stackchan-controller`のmrblibと`apps/mac/app.rb`をそのままsource注入。`apps/ios/app.rb`/`apps/watchos/app.rb`は各testが`App`定数名だけ変えて`load`。`test/pc/stubs.rb`（偽の`FoundationModel`を含む。`Mind`とiOS appのAI返答が使う）+`FakeRadio`（切断・拒否模擬）/`FakeRobotRadio`+時計注入で回す。`PICOTEST_VM=`で別VM指定可。
 - **CRuby runnerとhost VMの二重読み込み**: picotest runnerはCRubyでtest fileを`load`して`Picotest::Test`サブクラスを列挙し、classごとにhost VM scriptを生成するため、test fileとstubはCRubyでも読める形を保つ。host VMは実物の`Task`を持ち`DRb`を持たないため、harnessが`picoruby-drb` mrblibをsource注入し、`Task` stubは`unless Object.const_defined?(:Task)`で囲んでhost VM実物を残す。
-- **sidecar / tools suite**: `pc/sidecar/service.rb`、`tools/latency_summary.rb`、`tools/ambient_demo.rb`をsource注入（Foundation Models/`say`/`bin/stackchan`はfake差替）。picotestは注入sourceを1本のscriptに埋め込むため`__FILE__ == $0`が真になる。`tools/*.rb`は第1引数（repo root）がある時だけ本体を走らせる。
+- **sidecar suite**: `mind.rb`（`stackchan-controller`のmrblib）と`pc/sidecar/service.rb`をsource注入（Foundation Models/`say`/`bin/stackchan`はfake差替）。picotestは注入sourceを1本のscriptに埋め込むため`__FILE__ == $0`が真になる。
 
 ## Golden・依存VM・Rigor・CI
 

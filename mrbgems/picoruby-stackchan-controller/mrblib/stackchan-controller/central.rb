@@ -70,11 +70,6 @@ module StackChan
         self
       end
 
-      def disconnect
-        @connected = false
-        self
-      end
-
       def send
         raise ConnectionError, "not connected" unless @connected
         b = SendBuilder.new

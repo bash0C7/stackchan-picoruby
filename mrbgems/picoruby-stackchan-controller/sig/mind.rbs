@@ -1,0 +1,39 @@
+module StackChan
+  class Controller
+    class Mind
+      interface _Session
+        def respond: (String prompt, timeout_ms: Integer) -> String?
+      end
+
+      PERSONA: String
+
+      @timeout_ms: Integer
+      @session: _Session?
+
+      def self.situation: (untyped ctx) -> String
+
+      def initialize: (?timeout_ms: Integer, ?session: _Session?) -> void
+      def respond: (String prompt, ?Hash[Symbol, String?] ctx) -> String?
+
+      private
+
+      def session: () -> _Session
+    end
+  end
+end
+
+module FoundationModel
+  class UnavailableError < StandardError
+  end
+
+  class GenerationError < StandardError
+  end
+
+  class TimeoutError < GenerationError
+  end
+
+  class Session
+    def initialize: (instructions: String) -> void
+    def respond: (String prompt, timeout_ms: Integer) -> String?
+  end
+end

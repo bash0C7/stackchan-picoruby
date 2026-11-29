@@ -13,6 +13,7 @@ module StackChan
     @reply_handlers: Array[^(Session, String) -> void]
     @periodic: Array[[Integer, ^(Session) -> void]]
     @hold_ms: Integer?
+    @voice: Session::_Voice?
     @daemon: Daemon?
     @out: ^(String) -> void
 
@@ -21,6 +22,7 @@ module StackChan
     attr_reader reply_handlers: Array[^(Session, String) -> void]
     attr_reader periodic: Array[[Integer, ^(Session) -> void]]
     attr_accessor hold_ms: Integer?
+    attr_accessor voice: Session::_Voice?
 
     def self.listing: (Hash[Symbol, declared] declared) -> listing
 
@@ -50,8 +52,6 @@ module StackChan
 
     def connect: (?untyped arg) -> Daemon::act_result
     def status: (?untyped arg) -> Daemon::act_result
-    def stop: (?untyped arg) -> Daemon::act_result
-    def raw: (?untyped arg) -> Daemon::act_result
     def calibrate: (?untyped arg) -> Daemon::act_result
     def speak_audio: (?untyped arg) -> Daemon::act_result
 

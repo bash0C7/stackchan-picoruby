@@ -1,5 +1,16 @@
 App = StackChan.controller do |c|
   c.hold 10_000
+  c.voice StackChan::Controller::Mind.new(timeout_ms: 10_000)
+
+  auto = StackChan::Controller::AutoDemo.new(
+    faces: [:smile, :joy, :surprised, :neutral, :sad, :angry],
+    lights: [[:red, :blue, :solid], [:green, :yellow, :blink], [:blue, :cyan, :breathing], [:yellow, :magenta, :solid],
+             [:cyan, :white, :blink], [:magenta, :red, :breathing], [:white, :green, :solid]],
+    poses: [{ yaw_left: 40, pitch_up: 10 }, { yaw_right: 40, pitch_up: 0 }, { yaw_left: 0, pitch_up: 25 },
+            { yaw_right: 20, pitch_up: 15 }, { yaw_left: 20, pitch_up: 5 }, { yaw_left: 0, pitch_up: 0 }],
+    prompts: ["来てくれた人にあいさつして", "いまの気分をひとことで", "Rubyのいいところをひとつ教えて", "このイベントを楽しむコツは？"],
+    ai_every: 5
+  )
 
   show = lambda do |s, name|
     s.face(name.to_sym)
@@ -40,4 +51,16 @@ App = StackChan.controller do |c|
   c.action(:selftest, label: "Selftest") do |s, _a|
     "OK selftest detail=#{s.selftest.inspect}"
   end
+
+  c.action(:chat, label: "Chat") do |s, a|
+    reply = s.chat(a.text, speak: false)
+    reply ? "speak=#{reply}" : "reply=(none)"
+  end
+
+  c.action(:auto_start, label: "Auto start") { |s, _a| auto.start(s) }
+  c.action(:auto_step, label: "Auto step") { |s, _a| auto.step(s) }
+  c.action(:auto_stop, label: "Auto stop") { |s, _a| auto.stop(s) }
+
+  c.on_touch { |_s, zone| auto.touched(zone) }
+  c.on_reply { |s, text| s.text(text, face: :smile) }
 end

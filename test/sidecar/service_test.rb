@@ -1,6 +1,7 @@
 class SidecarServiceTest < Picotest::Test
   def service(session: FakeSession.new, say: FakeSay.new)
-    StackchanSidecar::Service.new(session: session, say: say)
+    mind = StackChan::Controller::Mind.new(timeout_ms: 60_000, session: session)
+    StackchanSidecar::Service.new(mind: mind, say: say)
   end
 
   def test_a_bare_prompt_goes_to_the_session_as_is_with_the_timeout
@@ -23,9 +24,10 @@ class SidecarServiceTest < Picotest::Test
     assert_equal "元気？", session.calls[0][0]
   end
 
-  def test_a_timeout_or_a_failed_generation_answers_nil
+  def test_a_timeout_a_failed_generation_or_an_unavailable_model_answers_nil
     [FoundationModel::TimeoutError.new("no reply within 60000 ms"),
-     FoundationModel::GenerationError.new("guardrail")].each do |error|
+     FoundationModel::GenerationError.new("guardrail"),
+     FoundationModel::UnavailableError.new("Apple Intelligence is off")].each do |error|
       assert_nil service(session: FakeSession.new(error: error)).respond("こんにちは")
     end
   end

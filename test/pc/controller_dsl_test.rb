@@ -88,13 +88,13 @@ class ControllerDslTest < Picotest::Test
   end
 
   def test_actions_lists_the_button_built_ins_then_the_declared_actions_in_order
-    assert_equal [[:connect, nil], [:status, nil], [:stop, nil], [:face, "Face"], [:chatty, nil], [:probe, nil], [:parse, nil]], @app.actions
+    assert_equal [[:connect, nil], [:status, nil], [:face, "Face"], [:chatty, nil], [:probe, nil], [:parse, nil]], @app.actions
     assert_equal @app.actions, @daemon.actions
   end
 
   def test_actions_from_the_bridge_prints_one_name_and_label_line_per_action
     assert_equal @app.actions, @app.__send__(:actions, "")
-    assert_equal ["connect\tconnect", "status\tstatus", "stop\tstop", "face\tFace", "chatty\tchatty", "probe\tprobe",
+    assert_equal ["connect\tconnect", "status\tstatus", "face\tFace", "chatty\tchatty", "probe\tprobe",
                   "parse\tparse"], @lines
   end
 
@@ -134,6 +134,36 @@ class ControllerDslTest < Picotest::Test
     tick_until(FakeClock.now + 3_000)
     assert_equal "held", @daemon.status[:link]
   end
+
+  def test_a_stored_voice_answers_chat_when_wire_gets_none
+    controller = StackChan.controller do |c|
+      c.voice StubVoice.new
+      c.action(:chatty) { |s, a| s.chat(a[0], speak: false) }
+    end
+    FakeClock.reset(0)
+    central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: FakeRobotRadio.new, log_fn: ->(_line) {})
+    controller.wire(central: central, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(_line) {})
+    assert_equal({ status: :ok, out: "hello", message: nil }, controller.act(:chatty, ["hi"]))
+  end
+
+  def test_a_voice_given_to_wire_wins_over_the_stored_one
+    stored = StubVoice.new
+    given = StubVoice.new
+    given.define_singleton_method(:respond) { |_text, _state| "given" }
+    controller = StackChan.controller do |c|
+      c.voice stored
+      c.action(:chatty) { |s, a| s.chat(a[0], speak: false) }
+    end
+    FakeClock.reset(0)
+    central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: FakeRobotRadio.new, log_fn: ->(_line) {})
+    controller.wire(central: central, voice: given, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(_line) {})
+    assert_equal({ status: :ok, out: "given", message: nil }, controller.act(:chatty, ["hi"]))
+  end
+
+  def test_voice_needs_an_object_that_responds_to_respond
+    assert_equal "voice: must respond to respond, got \"x\"", builder_error { |c| c.voice "x" }
+  end
+
 
   def test_an_action_named_like_a_built_in_is_rejected
     StackChan::Controller::BUILTINS.each do |name|
@@ -264,11 +294,6 @@ class ControllerDslTest < Picotest::Test
     assert_equal({ status: :ok, out: "Connected; dRuby pair bound", message: nil }, @app.act(:connect, []))
     assert_equal 1, @daemon.status[:connects]
     assert_equal [], @radio.rx_frames
-  end
-
-  def test_raw_writes_the_frame
-    assert_equal "OK raw", @app.act(:raw, ["<F:1>"])[:out]
-    assert_equal ["<F:1>\n"], @radio.rx_frames
   end
 
   def test_calibrate_phases

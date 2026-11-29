@@ -1,4 +1,5 @@
 module FoundationModel
+  class UnavailableError < RuntimeError; end
   class GenerationError < RuntimeError; end
   class TimeoutError < GenerationError; end
 end

@@ -6,7 +6,7 @@ M5Stack CoreS3のStackChan AIデスクトップロボットをPicoRuby/R2P2-ESP3
 
 - **StackChan固有の隔離**: StackChanを知るのはこのrepoだけ（`build_config/`・`mrbgems/`・`apps/`）。`picoruby`・`R2P2-ESP32`・`R2P2-darwin`・driver gem・`suppify`は横断層であり、platform契約（build_config受け口、`APP_DIR`等のenv、HAL/portのheader）にconformする形でだけ関わる。横断層の修正はStackChan非依存の一般修正として対象repoに出す。
 - **核心**: BLE経由でサーボに絶対位置（normalized 0..100+方向key）を指定して期待通り動かすこと。Face/LED/blinkは装飾。
-- **ランタイム境界**: CRubyで動くのは`Rakefile`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`suppify`・`test-host/`のみ。Mac常駐と手動script（`tools/*.rb`）はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
+- **ランタイム境界**: CRubyで動くのは`Rakefile`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`suppify`・`test-host/`のみ。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
 - **ホスト検証の原則**: BLE等のハードウェア実体は薄いadapterに隔離し、ロジックは素のclassに出してhostで回帰検出する。無いharnessやfakeは新設し、実機のみで確認する範囲をadapter数行に限定する。
 
 ## 主要コマンド

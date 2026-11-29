@@ -4,13 +4,14 @@ logdir = ARGV[2] || "/tmp"
 stub   = ENV["STACKCHAN_SIDECAR_STUB"] == "1"
 require "drb"
 load "#{root}/pc/stackchan-pico/app/drb_eintr_retry.rb"
+load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/mind.rb"
 load "#{root}/pc/sidecar/service.rb"
 
 service = if stub
             StackchanSidecar::StubService.new
           else
             StackchanSidecar::Service.new(
-              session: FoundationModel::Session.new(instructions: StackchanSidecar::PERSONA),
+              mind: StackChan::Controller::Mind.new(timeout_ms: 60_000),
               say: StackchanSidecar::Say.new(logdir, port)
             )
           end

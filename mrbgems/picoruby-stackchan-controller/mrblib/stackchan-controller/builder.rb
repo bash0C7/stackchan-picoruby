@@ -46,6 +46,11 @@ module StackChan
         @controller.hold_ms = ms
       end
 
+      def voice(obj)
+        raise ArgumentError, "voice: must respond to respond, got #{obj.inspect}" unless obj.respond_to?(:respond)
+        @controller.voice = obj
+      end
+
       private
 
       def require_block(name, handler)

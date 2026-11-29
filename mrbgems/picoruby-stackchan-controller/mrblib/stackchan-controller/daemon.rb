@@ -4,7 +4,6 @@ module StackChan
       TICK_MS = 250
       TOUCH_ZONE_NAMES = { 0 => :back, 1 => :right, 2 => :left }
       FALLBACK_CHAT_PHRASE = "ちょっと考え中みたい"
-      SHUTDOWN_WAIT_MS = 1000
       LISTEN_CAP = 16
       CONNECTED_LINE = "Connected; dRuby pair bound"
 
@@ -68,7 +67,7 @@ module StackChan
         end
         DRb.start_service("druby://#{@host}:#{@port}", self)
         @server_task    = DRb.thread
-        @tick_task      = start_tick
+        start_tick
         begin
           @session.prime(FALLBACK_CHAT_PHRASE)
         rescue StandardError => e
@@ -80,17 +79,6 @@ module StackChan
 
       def join
         @server_task.join
-      end
-
-      def stop
-        @tick_task.terminate
-        ble = @ble
-        @shutdown_task = Task.new(name: "shutdown") do
-          sleep_ms SHUTDOWN_WAIT_MS
-          ble.disconnect
-          DRb.stop_service
-        end
-        true
       end
 
       def status
@@ -168,14 +156,6 @@ module StackChan
           CONNECTED_LINE
         when :status
           status
-        when :stop
-          stop
-          "daemon stopped"
-        when :raw
-          frame = arg.is_a?(String) ? arg : Args.new(arg).words.join(" ")
-          payload = frame.end_with?("\n") ? frame : "#{frame}\n"
-          with_link { @ble.raw_send(payload) }
-          "OK raw"
         when :calibrate
           calibrate(Args.new(arg))
         when :speak_audio

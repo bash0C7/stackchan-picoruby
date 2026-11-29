@@ -20,9 +20,20 @@ R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/bash0C7/R2P2-d
 R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/latest-deps"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
 
+FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/bash0C7/picoruby-foundation-model.git"
+FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
+FOUNDATION_MODEL_GEMDIR = ENV["PICORUBY_FOUNDATION_MODEL_GEMDIR"] || File.expand_path("vendor/picoruby-foundation-model", __dir__)
+
 namespace :vendor do
-  desc "Fetch both vendored build trees (R2P2-ESP32, R2P2-darwin)"
-  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup"]
+  desc "Fetch the vendored build trees (R2P2-ESP32, R2P2-darwin, picoruby-foundation-model)"
+  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup", "vendor:foundation_model:setup"]
+
+  namespace :foundation_model do
+    desc "Clone PICORUBY_FOUNDATION_MODEL_REPO@REF into PICORUBY_FOUNDATION_MODEL_GEMDIR for the iOS VM and app (skip if present)"
+    task :setup do
+      sh "git clone --branch #{FOUNDATION_MODEL_REF} #{FOUNDATION_MODEL_REPO} #{FOUNDATION_MODEL_GEMDIR}" unless Dir.exist?(FOUNDATION_MODEL_GEMDIR)
+    end
+  end
 
   namespace :r2p2_esp32 do
     desc "Clone R2P2_ESP32_REPO@R2P2_ESP32_REF into vendor/R2P2-ESP32 (skip if present)"
@@ -341,15 +352,6 @@ ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", __dir__
 
 def r2p2_build_env
   %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" PICORB_VM="#{PICORB_VM}"}
-end
-
-namespace :guard do
-  desc "Fail when a changed test still passes with the code reverted to the merge base (BASE= another base)"
-  task :revert do
-    require_relative "lib/revert_guard"
-    code = RevertGuard.new(root: __dir__, base: ENV["BASE"]).run
-    exit code unless code.zero?
-  end
 end
 
 namespace :aot do
@@ -791,32 +793,6 @@ namespace :r2p2 do
     stackchan_cli('led', side, color, mode) or exit $?.exitstatus
     puts "[smoke] PASS — face=#{face} LED=#{color} #{mode} (side=#{side}) — visual check please"
   end
-
-  desc 'face verify: host golden assert + device BLE write + ACK (FACE=<registered face>)'
-  task :face_verify do
-    face = ENV.fetch('FACE') { abort 'FACE=<name> required for r2p2:face_verify' }
-    abort "no golden for FACE=#{face}" unless File.exist?(File.expand_path("spec/golden/face_#{face}.dump", __dir__))
-
-    Bundler.with_unbundled_env do
-      Dir.chdir(__dir__) do
-        system('bundle', 'exec', 'rake', 'test', 'FILTER=face_golden') or abort "[face_verify] host golden FAIL"
-      end
-    end
-    puts "[face_verify] host golden PASS"
-
-    ENV['FACE'] = face
-    ENV['COLOR'] ||= 'white'
-    ENV['MODE']  ||= 'solid'
-    ENV['SIDE']  ||= 'both'
-    Rake::Task['r2p2:ble_control_smoke'].invoke
-    puts "[face_verify] PASS — face=#{face} host golden matched + device ACK received"
-  end
-
-  desc "smoke test `stackchan calibrate --align-only` (interactive, device connected)"
-  task :ble_calibration_smoke do
-    ensure_no_concurrent_monitor
-    stackchan_cli!('calibration_smoke', 'calibrate', '--align-only')
-  end
 end
 
 PC_APP = ENV["STACKCHAN_PICORUBY_APP"] || File.expand_path("~/Applications/StackchanPico.app")
@@ -893,7 +869,8 @@ def apple_app_env(platform)
     "APP_SCHEME"          => app[:scheme],
     "APP_BUNDLE"          => app[:bundle],
     "MRUBY_CONFIG"        => File.expand_path("build_config/darwin-stackchan-#{platform}-sim.rb", __dir__),
-    "MRUBY_CONFIG_DEVICE" => File.expand_path("build_config/darwin-stackchan-#{platform}-device.rb", __dir__) }
+    "MRUBY_CONFIG_DEVICE" => File.expand_path("build_config/darwin-stackchan-#{platform}-device.rb", __dir__),
+    "PICORUBY_FOUNDATION_MODEL_GEMDIR" => FOUNDATION_MODEL_GEMDIR }
 end
 
 def apple_app_rake(platform, task, env = {})

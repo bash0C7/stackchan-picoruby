@@ -116,16 +116,6 @@ def sleep_ms(ms)
 end
 
 module DRb
-  @stop_service_calls = 0
-  def self.stop_service_calls = @stop_service_calls
-  def self.reset_stop_service_calls
-    @stop_service_calls = 0
-  end
-
-  def self.stop_service
-    @stop_service_calls += 1
-  end
-
   def self.create_socket(uri)
     nil
   end
@@ -145,15 +135,69 @@ unless Object.const_defined?(:Task)
   end
 end
 
-class FakeStoppableBle
-  attr_accessor :on_unsolicited
-  attr_reader :disconnect_calls
+unless Object.const_defined?(:FoundationModel)
+  module FoundationModel
+    class UnavailableError < RuntimeError; end
+    class GenerationError < RuntimeError; end
+    class TimeoutError < GenerationError; end
 
-  def initialize
-    @disconnect_calls = 0
-  end
+    class Session
+      @reply = "やあ"
+      @error = nil
+      @unavailable = nil
+      @prompts = []
+      @instructions = []
 
-  def disconnect
-    @disconnect_calls += 1
+      def self.reset
+        @reply = "やあ"
+        @error = nil
+        @unavailable = nil
+        @prompts = []
+        @instructions = []
+      end
+
+      def self.reply=(value)
+        @reply = value
+      end
+
+      def self.error=(value)
+        @error = value
+      end
+
+      def self.unavailable=(value)
+        @unavailable = value
+      end
+
+      def self.reply
+        @reply
+      end
+
+      def self.error
+        @error
+      end
+
+      def self.unavailable
+        @unavailable
+      end
+
+      def self.prompts
+        @prompts
+      end
+
+      def self.instructions
+        @instructions
+      end
+
+      def initialize(instructions:)
+        raise Session.unavailable if Session.unavailable
+        Session.instructions << instructions
+      end
+
+      def respond(prompt, timeout_ms: nil)
+        Session.prompts << [prompt, timeout_ms]
+        raise Session.error if Session.error
+        Session.reply
+      end
+    end
   end
 end
