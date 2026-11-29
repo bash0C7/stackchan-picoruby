@@ -29,7 +29,8 @@ work stays on their own branches, not yet merged into those repositories'
 | picoruby-py32-io-expander | bash0C7/picoruby-py32-io-expander | `main` (unchanged) |
 | picoruby-scservo | bash0C7/picoruby-scservo | `main` (unchanged) |
 | picoruby-multicore | bash0C7/picoruby-multicore | `claude/latest-deps` |
-| picoruby-foundation-model | bash0C7/picoruby-foundation-model | `main` (the Mac VM only) |
+| picoruby-foundation-model | bash0C7/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
+| picoruby-vision | bash0C7/picoruby-vision | `main` (the iOS VM only) |
 | suppify | bash0C7/suppify | `newlib-runtime-pr-pin` |
 | spinel | bash0C7/spinel | the commit suppify's `spinel.pin` names; `newlib-runtime-pr` has since been rebuilt on a newer matz/spinel master, so that commit is no longer on the branch |
 
@@ -69,5 +70,7 @@ Nothing is in progress.
 
 The robot panics now and then while it idles, and reboots (#31). This line
 carries the picoruby/picoruby#427 port, whose heartbeat stays off the VM heap;
-one acceptance run does not show whether the idle panic is gone. Other work
+one acceptance run does not show whether the idle panic is gone. The robot's
+voice sounds cracked; the measurements, the two experiments that did not fix it
+and the next app-only test are in #38. Other work
 that has not been started is in the issue tracker (`gh issue list`).
