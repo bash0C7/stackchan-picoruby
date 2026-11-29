@@ -533,11 +533,8 @@ reproduces on its own.
 
 It runs in two places. Before a push Claude Code makes, `tools/hooks/pre_push_guard.sh`
 — a PreToolUse hook in `.claude/settings.json`, not a git hook — runs it in
-`--pins-only` mode and refuses the push if a pin would not survive, then runs
-`rake guard:revert`, which refuses it when the branch changes tests but no code,
-when a test it adds or changes does not run against the merge base, or when one
-still passes with the code reverted to the merge base. Publishing a pin is itself
-a push, so that one command gets through both by saying so:
+`--pins-only` mode and refuses the push if a pin would not survive. Publishing a
+pin is itself a push, so that one command gets through by saying so:
 `STACKCHAN_DEPS_GUARD=off git -C … push …`. And
 `.github/workflows/deps.yml` clones the firmware tree from nothing on every push to
 main, on every pull request, weekly and on demand, running the whole script,

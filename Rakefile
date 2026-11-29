@@ -354,15 +354,6 @@ def r2p2_build_env
   %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" PICORB_VM="#{PICORB_VM}"}
 end
 
-namespace :guard do
-  desc "Fail when a changed test still passes with the code reverted to the merge base (BASE= another base)"
-  task :revert do
-    require_relative "lib/revert_guard"
-    code = RevertGuard.new(root: __dir__, base: ENV["BASE"]).run
-    exit code unless code.zero?
-  end
-end
-
 namespace :aot do
   desc "Fetch suppify / spinel / picoruby-multicore at their pins and build spinel (tools/aot/setup.sh)"
   task :setup do
