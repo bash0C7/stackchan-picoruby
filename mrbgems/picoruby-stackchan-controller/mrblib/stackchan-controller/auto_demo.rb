@@ -11,8 +11,6 @@ module StackChan
       SMILE         = 0.04
       BROW_LOW      = 0.07
       TURN_FULL     = 0.4
-      LOOK_YAW      = 30
-      LOOK_PITCH    = 30
       FACE_NAMES    = %w[neutral smile joy surprised sad angry]
 
       def self.expression(face)
@@ -112,7 +110,7 @@ module StackChan
           @last_text = text
           return read(s, text)
         end
-        return react(s, GREET_PROMPT, faces) if arrived
+        return react(s, GREET_PROMPT) if arrived
         nil
       end
 
@@ -131,20 +129,15 @@ module StackChan
         text.split("\n").join(" / ")
       end
 
-      def react(s, prompt, faces)
+      def react(s, prompt)
         @react_free_at = @clock.call + @react_ms
-        chat(s, prompt, toward(faces))
+        chat(s, prompt)
       end
 
       def biggest(faces)
         found = faces[0]
         faces.each { |f| found = f if f[:width] * f[:height] > found[:width] * found[:height] }
         found
-      end
-
-      def toward(faces)
-        face = biggest(faces)
-        aim(((0.5 - face[:x] - face[:width] / 2.0) * 2 * FACE_YAW_MAX).round)
       end
 
       def mirror(face)
@@ -157,14 +150,6 @@ module StackChan
         offset >= 0 ? { yaw_left: offset, pitch_up: FACE_PITCH } : { yaw_right: -offset, pitch_up: FACE_PITCH }
       end
 
-      def look_pose(look)
-        return @seen ? toward([@seen]) : aim(0) if look == "person"
-        return { yaw_left: LOOK_YAW, pitch_up: FACE_PITCH } if look == "left"
-        return { yaw_right: LOOK_YAW, pitch_up: FACE_PITCH } if look == "right"
-        return { yaw_left: 0, pitch_up: LOOK_PITCH } if look == "up"
-        nil
-      end
-
       def chat_step(s)
         prompt = TOUCH_PROMPT
         if !@touched
@@ -175,28 +160,22 @@ module StackChan
         chat(s, prompt)
       end
 
-      def chat(s, prompt, reflex = nil)
+      def chat(s, prompt)
         asked = @seen ? "#{prompt}\n（目の前の人の表情: #{AutoDemo.expression(@seen)}）" : prompt
         reply = s.chat(asked, speak: false)
         lines = ["auto chat=#{prompt}"]
-        lines.concat(act(s, reflex))
+        face = act(s)
+        lines << face if face
         lines << "speak=#{reply}" if reply
         lines
       end
 
-      def act(s, reflex)
+      def act(s)
         choice = @mind ? @mind.last_choice : nil
-        lines = []
-        pose = reflex
-        if choice
-          face = choice["face"]
-          look = choice["look"]
-          s.face(face.to_sym) if FACE_NAMES.include?(face)
-          lines << "auto ai face=#{face} look=#{look}"
-          pose = look_pose(look) || reflex
-        end
-        lines << turn(s, pose) if pose && @clock.call >= @servo_free_at
-        lines
+        face = choice ? choice["face"] : nil
+        return nil unless FACE_NAMES.include?(face)
+        s.face(face.to_sym)
+        "auto ai face=#{face}"
       end
 
       def show(s, mimic)

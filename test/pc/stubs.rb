@@ -147,7 +147,7 @@ unless Object.const_defined?(:FoundationModel)
       @unavailable = nil
       @prompts = []
       @instructions = []
-      @choice = { "say" => "やあ", "face" => "joy", "look" => "person" }
+      @choice = { "say" => "やあ", "face" => "joy" }
       @fields = []
 
       def self.reset
@@ -156,7 +156,7 @@ unless Object.const_defined?(:FoundationModel)
         @unavailable = nil
         @prompts = []
         @instructions = []
-        @choice = { "say" => "やあ", "face" => "joy", "look" => "person" }
+        @choice = { "say" => "やあ", "face" => "joy" }
         @fields = []
       end
 

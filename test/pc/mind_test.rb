@@ -90,21 +90,21 @@ class MindTest < Picotest::Test
     assert_equal [["やあ", 10_000], ["もう一度", 10_000]], FoundationModel::Session.prompts
   end
 
-  def test_a_mind_with_a_body_also_chooses_a_face_and_a_look
-    FoundationModel::Session.choice = { "say" => "こんにちは", "face" => "joy", "look" => "left" }
+  def test_a_mind_with_a_body_also_chooses_a_face
+    FoundationModel::Session.choice = { "say" => "こんにちは", "face" => "joy" }
     mind = StackChan::Controller::Mind.new(timeout_ms: 10_000, body: true)
     assert_equal "こんにちは", mind.respond("やあ")
-    assert_equal({ "say" => "こんにちは", "face" => "joy", "look" => "left" }, mind.last_choice)
+    assert_equal({ "say" => "こんにちは", "face" => "joy" }, mind.last_choice)
     mind_class = StackChan::Controller::Mind
     assert_equal [mind_class::PERSONA + mind_class::BODY_NOTE], FoundationModel::Session.instructions
-    assert_equal [{ "say" => mind_class::SAY_FIELD, "face" => mind_class::FACES, "look" => mind_class::LOOKS }],
+    assert_equal [{ "say" => mind_class::SAY_FIELD, "face" => mind_class::FACES }],
                  FoundationModel::Session.fields
     assert_equal [["やあ", 10_000]], FoundationModel::Session.prompts
   end
 
   def test_an_empty_say_is_no_reply_and_a_failure_forgets_the_last_choice
     mind = StackChan::Controller::Mind.new(body: true)
-    FoundationModel::Session.choice = { "say" => "", "face" => "sad", "look" => "front" }
+    FoundationModel::Session.choice = { "say" => "", "face" => "sad" }
     assert_nil mind.respond("やあ")
     FoundationModel::Session.error = FoundationModel::GenerationError.new("guardrail")
     reply, _err = respond_capturing(mind, "やあ")

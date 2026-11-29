@@ -89,7 +89,7 @@ class IosAppTest < Picotest::Test
   end
 
   def test_chat_answers_the_reply_as_a_speak_line_and_shows_it_without_speaking
-    FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile", "look" => "front" }
+    FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
     assert_equal ok("speak=やっほー"), @daemon.act("chat", "元気？")
     assert_equal ["<F:1,text:やっほー>\n"], @radio.rx_frames
     assert_equal [], @radio.speaker.played
@@ -132,9 +132,9 @@ class IosAppTest < Picotest::Test
 
   def test_every_fifth_auto_step_asks_the_model_and_answers_a_speak_line
     @daemon.act("auto_start", "")
-    FoundationModel::Session.choice = { "say" => "こんにちは！", "face" => "joy", "look" => "front" }
+    FoundationModel::Session.choice = { "say" => "こんにちは！", "face" => "joy" }
     results = auto_steps(5)
-    assert_equal ["auto chat=来てくれた人にあいさつして", "auto ai face=joy look=front"], results[4][0, 2]
+    assert_equal ["auto chat=来てくれた人にあいさつして", "auto ai face=joy"], results[4][0, 2]
     assert_equal "speak=こんにちは！", results[4][-1]
     assert_equal [["今の状況:\n- 今の表情: neutral\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
     shown = @radio.rx_frames.index("<F:1,text:こんにちは！>\n")
@@ -170,13 +170,13 @@ class IosAppTest < Picotest::Test
   end
 
   def test_a_face_in_front_of_the_camera_gets_a_greeting_from_the_model
-    FoundationModel::Session.choice = { "say" => "いらっしゃい！", "face" => "smile", "look" => "person" }
+    FoundationModel::Session.choice = { "say" => "いらっしゃい！", "face" => "smile" }
     @daemon.act("react_start", "")
     Vision::Camera.faces = [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }]
     result = @daemon.act("react_step", "")[:out]
     assert_equal ["auto expression=neutral open:0 smile:0 brow:0 turn:0",
-                  "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "auto ai face=smile look=person",
-                  "auto servo=yaw_left=0 pitch_up=10", "speak=いらっしゃい！"], result
+                  "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "auto ai face=smile",
+                  "speak=いらっしゃい！"], result
   end
 
   def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt

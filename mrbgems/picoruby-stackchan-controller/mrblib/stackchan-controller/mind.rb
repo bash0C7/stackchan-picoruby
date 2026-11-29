@@ -15,11 +15,10 @@ module StackChan
         parts.empty? ? "" : "今の状況:\n- " + parts.join("\n- ")
       end
 
-      BODY_NOTE = "返事と一緒に、自分の体の動きも選んでください。" \
-                  "faceは自分の表情、lookは頭を向ける先です（person=目の前の人、left=左、right=右、up=上）。"
+      BODY_NOTE = "返事と一緒に、自分の表情も選んでください。" \
+                  "faceは自分の表情です。"
       SAY_FIELD = "相手への返事。日本語で1〜2文"
       FACES     = %w[neutral smile joy surprised sad angry]
-      LOOKS     = %w[person left right up]
 
       CORRECT_INSTRUCTIONS = "あなたはカメラの文字認識（OCR）の読み取り結果を直す係です。" \
                              "読み間違いや欠けた文字を推測して自然な日本語に直し、直した文だけを1行で返してください。" \
@@ -47,7 +46,7 @@ module StackChan
         full = situation.empty? ? prompt : "#{situation}\n\n問いかけ: #{prompt}"
         @last_choice = nil
         return session.respond(full, timeout_ms: @timeout_ms) unless @body
-        @last_choice = session.choose(full, { "say" => SAY_FIELD, "face" => FACES, "look" => LOOKS },
+        @last_choice = session.choose(full, { "say" => SAY_FIELD, "face" => FACES },
                                       timeout_ms: @timeout_ms)
         say = @last_choice["say"]
         say && !say.empty? ? say : nil

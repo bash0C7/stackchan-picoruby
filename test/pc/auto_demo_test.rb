@@ -251,25 +251,21 @@ class AutoDemoTest < Picotest::Test
     assert_equal [:start, :stop], @camera.calls
   end
 
-  def test_an_arriving_face_turns_the_head_toward_it_and_greets
+  def test_an_arriving_face_is_greeted_without_moving_the_head
     build_with_camera
     @camera.faces = [face(0.6)]
     result = nil
     frames = frames_of { result = out(:auto_step) }
-    assert_equal [SEEN, GREET[0], "auto servo=yaw_right=16 pitch_up=10", GREET[1]], result
-    assert_equal ["<YR:16,PU:10,T:600>\n"], frames.select { |f| f.start_with?("<Y") }
+    assert_equal [SEEN] + GREET, result
+    assert_equal [], frames.select { |f| f.start_with?("<Y") || f.start_with?("<PU") }
   end
 
-  def test_a_face_on_the_other_side_turns_the_head_the_other_way
+  def test_the_biggest_face_is_the_one_the_head_follows
     build_with_camera
-    @camera.faces = [face(0.0)]
-    assert_equal "auto servo=yaw_left=32 pitch_up=10", out(:auto_step)[2]
-  end
-
-  def test_the_biggest_face_is_the_one_to_look_at
-    build_with_camera
-    @camera.faces = [face(0.0, 0.1), face(0.7, 0.3)]
-    assert_equal "auto servo=yaw_right=28 pitch_up=10", out(:auto_step)[2]
+    @camera.faces = [face(0.0, 0.1).merge({ turn: 0.4 }), face(0.7, 0.3).merge({ turn: -0.2 })]
+    out(:auto_step)
+    @clock.now = 60_000
+    assert_equal "auto servo=yaw_left=20 pitch_up=10", out(:auto_step)[2]
   end
 
   def test_a_face_that_stays_is_greeted_once
@@ -277,7 +273,7 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.4)]
     out(:auto_step)
     @clock.now = 60_000
-    assert_equal [SEEN, "auto led=red/blue/solid face=neutral"],
+    assert_equal [SEEN, "auto led=red/blue/solid face=neutral", "auto servo=yaw_left=0 pitch_up=10"],
                  out(:auto_step)
     assert_equal ["#{StackChan::Controller::AutoDemo::GREET_PROMPT}\n（目の前の人の表情: neutral）"], @voice.asked
   end
@@ -295,21 +291,7 @@ class AutoDemoTest < Picotest::Test
     out(:auto_step)
     @camera.faces = [face(0.4)]
     @clock.now = 20_000
-    result = out(:auto_step)
-    assert_equal [GREET[0], "auto servo=yaw_left=0 pitch_up=10", GREET[1]], result[-3..-1]
-  end
-
-  def test_a_greeting_while_the_head_rests_only_talks
-    @camera = StubCamera.new
-    build(camera: @camera, react_ms: 0)
-    out(:auto_start)
-    @camera.faces = [face(0.6)]
-    out(:auto_step)
-    @camera.faces = []
-    out(:auto_step)
-    @camera.faces = [face(0.6)]
-    @clock.now = 1_000
-    assert_equal [SEEN] + GREET, out(:auto_step)
+    assert_equal GREET, out(:auto_step)[-2..-1]
   end
 
   def test_new_text_is_read_and_talked_about_once
@@ -318,6 +300,15 @@ class AutoDemoTest < Picotest::Test
     assert_equal ["auto read=Ruby", "auto fixed=Ruby", read_prompt("Ruby"), "speak=いいね"], out(:auto_step)
     @clock.now = 60_000
     assert_equal ["auto watching"], out(:auto_step)
+  end
+
+  def test_reading_text_does_not_move_the_head
+    build_with_camera
+    @mind.last_choice = { "say" => "いいね", "face" => "smile" }
+    @camera.text = "Ruby"
+    @camera.faces = [face(0.4).merge({ turn: -0.3 })]
+    frames = frames_of { out(:auto_step) }
+    assert_equal [], frames.select { |f| f.start_with?("<Y") || f.start_with?("<PU") }
   end
 
   def test_text_wins_over_an_arriving_face
@@ -413,21 +404,15 @@ class AutoDemoTest < Picotest::Test
     assert_equal ["auto expression=joy open:30 smile:5 brow:10 turn:0", "auto chat=ひとつめ", "speak=いいね"], out(:auto_step)
   end
 
-  def test_the_face_and_the_look_the_model_chose_drive_the_robot
+  def test_the_face_the_model_chose_is_shown_and_the_head_stays
     build_with_camera
-    @mind.last_choice = { "say" => "いいね", "face" => "joy", "look" => "left" }
+    @mind.last_choice = { "say" => "いいね", "face" => "joy" }
     @camera.faces = [face(0.6)]
     result = nil
     frames = frames_of { result = out(:auto_step) }
-    assert_equal [SEEN, GREET[0], "auto ai face=joy look=left", "auto servo=yaw_left=30 pitch_up=10", GREET[1]], result
+    assert_equal [SEEN, GREET[0], "auto ai face=joy", GREET[1]], result
     assert_equal ["<F:2>\n"], frames.select { |f| f.start_with?("<F:") }
-  end
-
-  def test_looking_at_the_person_turns_toward_the_face
-    build_with_camera
-    @mind.last_choice = { "say" => "いいね", "face" => "smile", "look" => "person" }
-    @camera.faces = [face(0.6)]
-    assert_equal "auto servo=yaw_right=16 pitch_up=10", out(:auto_step)[3]
+    assert_equal [], frames.select { |f| f.start_with?("<Y") || f.start_with?("<PU") }
   end
 
   def test_the_head_follows_the_way_the_face_is_turned

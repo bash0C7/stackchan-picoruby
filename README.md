@@ -247,8 +247,7 @@ the face from fixed cycles and moves the head to the next pose; the head moves
 again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
 Intelligence (Foundation Models) for a reply instead — to a head touch if there
 was one, else to the next fixed question — and the reply is spoken through the
-robot. On the iPhone the model also picks the robot's face and where the head
-looks (the person, left, right or up) with each reply.
+robot. On the iPhone the model also picks the robot's face with each reply.
 
 The iPhone app also has a `React` mode (`react_start`, `react_step`,
 `react_stop`), which watches the front camera (picoruby-vision) instead of
@@ -258,7 +257,10 @@ camera gets a greeting; these come at most once every 20 seconds. While a face
 is in view, the robot copies its expression (smile, joy, surprised, sad, angry
 or neutral, from the mouth and brow shape) and turns its head the way the face
 is turned, without the 3-second rest: when the person looks to their right, the
-robot looks to its left, so both look the same way. Every fifth step talks with
+robot looks to its left, so both look the same way. This is the only thing that
+moves the head in React; greetings, text and replies do not. Stand the iPhone
+upright next to the robot, its front camera facing the same way as the robot.
+Every fifth step talks with
 the model while a face is in view, and the question carries that face's
 expression. With no face in view the robot stays still. The first line of each
 step's output names the matched expression with its mouth, brow and turn

@@ -10,7 +10,6 @@ module StackChan
       BODY_NOTE: String
       SAY_FIELD: String
       FACES: Array[String]
-      LOOKS: Array[String]
       CORRECT_INSTRUCTIONS: String
 
       @timeout_ms: Integer
