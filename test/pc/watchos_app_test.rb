@@ -43,6 +43,53 @@ class WatchosAppTest < Picotest::Test
     assert_equal ["<YL:60,T:500>\n", "<YR:60,T:500>\n", "<PU:40,T:500>\n", "<YL:0,PU:0,T:400>\n"], @radio.rx_frames
   end
 
+  def test_no_button_answers_an_error_to_a_bare_tap
+    WatchosApp.__send__(:actions, "")
+    names = @lines.map { |l| l.split("\t")[0] } - %w[connect status]
+    @lines.clear
+    failing = names.select do |name|
+      reply = @daemon.act(name, "")
+      reply[:status] != :ok || reply[:out].to_s.start_with?("error")
+    end
+    assert_equal [], failing
+  end
+
+  def test_auto_start_turns_the_torque_on_and_shows_neutral
+    assert_equal ok("auto start"), @daemon.act("auto_start", "")
+    assert_equal ["<torque:on>\n", "<F:0>\n"], @radio.rx_frames
+  end
+
+  def test_the_first_auto_step_lights_shows_a_face_and_moves_the_head
+    @daemon.act("auto_start", "")
+    @radio.rx_frames.clear
+    assert_equal ok(["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"]), @daemon.act("auto_step", "")
+    assert_equal ["<L:1,R:255,G:0,B:0,S:R,M:s>\n", "<L:1,R:0,G:0,B:255,S:L,M:s>\n", "<F:1>\n", "<YL:40,PU:10,T:600>\n"],
+                 @radio.rx_frames
+  end
+
+  def test_an_auto_step_from_the_bridge_prints_one_line_per_output_line
+    WatchosApp.__send__(:auto_start, "")
+    @lines.clear
+    WatchosApp.__send__(:auto_step, "")
+    assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], @lines
+  end
+
+  def test_auto_steps_never_ask_a_model_and_the_head_rests_between_moves
+    @daemon.act("auto_start", "")
+    results = []
+    10.times do
+      FakeClock.sleep(1_500)
+      results << @daemon.act("auto_step", "")[:out]
+    end
+    assert_equal [], results.flatten.select { |l| l.start_with?("auto chat") || l.start_with?("speak=") }
+    assert_equal 4, results.flatten.select { |l| l.start_with?("auto servo") }.size
+  end
+
+  def test_auto_stop_shows_neutral_and_turns_the_leds_off
+    assert_equal ok("auto stop"), @daemon.act("auto_stop", "")
+    assert_equal ["<F:0>\n", "<L:1,R:0,G:0,B:0,S:B,M:o>\n"], @radio.rx_frames
+  end
+
   def test_the_app_holds_the_link_for_ten_seconds
     assert_equal 10_000, WatchosApp.hold_ms
   end
@@ -50,7 +97,8 @@ class WatchosAppTest < Picotest::Test
   def test_actions_from_the_bridge_list_every_button
     WatchosApp.__send__(:actions, "")
     assert_equal ["connect\tconnect", "status\tstatus", "face\t顔をかえる", "led_show\tLEDを光らせる",
-                  "head_sweep\tぐるっと"], @lines
+                  "head_sweep\tぐるっと", "auto_start\t自動スタート", "auto_step\t自動ステップ",
+                  "auto_stop\t自動ストップ"], @lines
   end
 
   def test_a_bridge_call_prints_the_action_line
@@ -86,7 +134,7 @@ class WatchosAppTest < Picotest::Test
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :speak_audio, :face].each do |name|
+    [:connect, :status, :calibrate, :speak_audio, :face, :auto_start, :auto_step, :auto_stop].each do |name|
       assert WatchosApp.respond_to?(name)
     end
   end

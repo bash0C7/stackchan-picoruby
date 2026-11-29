@@ -2,8 +2,22 @@ class IosAppTest < Picotest::Test
   PATH = "/tmp/_ios_app_test_app.rb"
   DETAIL = "<YR_actual:0,PU_actual:0>"
 
+  class Capture
+    attr_reader :out
+
+    def initialize
+      @out = ""
+    end
+
+    def write(s)
+      @out += s
+      s.bytesize
+    end
+  end
+
   def setup
     FakeClock.reset(0)
+    FoundationModel::Session.reset
     src = File.open("#{ENV['STACKCHAN_REPO_ROOT']}/apps/ios/app.rb", "r") { |f| f.read }
     File.open(PATH, "w") { |f| f.write(src.sub("App = ", "IosApp = ")) }
     load PATH
@@ -56,6 +70,100 @@ class IosAppTest < Picotest::Test
     assert_equal [], failing
   end
 
+  def tick_for(ms)
+    t = FakeClock.now + ms
+    while FakeClock.now < t
+      sleep_ms 250
+      @daemon.tick
+    end
+  end
+
+  def auto_steps(n)
+    results = []
+    n.times do
+      FakeClock.sleep(4_000)
+      results << @daemon.act("auto_step", "")[:out]
+    end
+    results
+  end
+
+  def test_chat_answers_the_reply_as_a_speak_line_and_shows_it_without_speaking
+    FoundationModel::Session.reply = "やっほー"
+    assert_equal ok("speak=やっほー"), @daemon.act("chat", "元気？")
+    assert_equal ["<F:1,text:やっほー>\n"], @radio.rx_frames
+    assert_equal [], @radio.speaker.played
+    assert_equal [["元気？", 10_000]], FoundationModel::Session.prompts
+    assert_equal [StackChan::Controller::Mind::PERSONA], FoundationModel::Session.instructions
+  end
+
+  def test_chat_without_a_reply_answers_reply_none
+    FoundationModel::Session.error = FoundationModel::GenerationError.new("guardrail")
+    saved = $stderr
+    $stderr = Capture.new
+    begin
+      assert_equal ok("reply=(none)"), @daemon.act("chat", "元気？")
+    ensure
+      $stderr = saved
+    end
+    assert_equal [], @radio.rx_frames
+  end
+
+  def test_auto_start_turns_the_torque_on_and_shows_neutral
+    assert_equal ok("auto start"), @daemon.act("auto_start", "")
+    assert_equal ["<torque:on>\n", "<F:0>\n"], @radio.rx_frames
+  end
+
+  def test_the_first_auto_step_lights_shows_a_face_and_moves_the_head
+    @daemon.act("auto_start", "")
+    @radio.rx_frames.clear
+    assert_equal ok(["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"]), @daemon.act("auto_step", "")
+    assert_equal ["<L:1,R:255,G:0,B:0,S:R,M:s>\n", "<L:1,R:0,G:0,B:255,S:L,M:s>\n", "<F:1>\n", "<YL:40,PU:10,T:600>\n"],
+                 @radio.rx_frames
+  end
+
+  def test_an_auto_step_from_the_bridge_prints_one_line_per_output_line
+    IosApp.__send__(:auto_start, "")
+    @lines.clear
+    IosApp.__send__(:auto_step, "")
+    assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], @lines
+  end
+
+  def test_every_fifth_auto_step_asks_the_model_and_answers_a_speak_line
+    @daemon.act("auto_start", "")
+    FoundationModel::Session.reply = "こんにちは！"
+    results = auto_steps(5)
+    assert_equal ["auto chat=来てくれた人にあいさつして", "speak=こんにちは！"], results[4]
+    assert_equal [["今の状況:\n- 今の表情: neutral\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
+    assert_equal "<F:1,text:こんにちは！>\n", @radio.rx_frames.last
+    assert_equal [], @radio.speaker.played
+  end
+
+  def test_a_head_touch_becomes_the_next_prompt
+    @daemon.act("auto_start", "")
+    @radio.touch(1)
+    tick_for(2_000)
+    auto_steps(5)
+    assert_equal [["今の状況:\n- 今の表情: neutral\n\n問いかけ: 頭をなでられたよ", 10_000]], FoundationModel::Session.prompts
+  end
+
+  def test_an_auto_step_without_a_reply_prints_no_speak_line
+    @daemon.act("auto_start", "")
+    FoundationModel::Session.error = FoundationModel::GenerationError.new("guardrail")
+    saved = $stderr
+    $stderr = Capture.new
+    begin
+      results = auto_steps(5)
+    ensure
+      $stderr = saved
+    end
+    assert_equal ["auto chat=来てくれた人にあいさつして"], results[4]
+  end
+
+  def test_auto_stop_shows_neutral_and_turns_the_leds_off
+    assert_equal ok("auto stop"), @daemon.act("auto_stop", "")
+    assert_equal ["<F:0>\n", "<L:1,R:0,G:0,B:0,S:B,M:o>\n"], @radio.rx_frames
+  end
+
   def test_head_buttons
     assert_equal ok("OK head=left <YL_actual:40,PU_actual:0>"), @daemon.act("left", "")
     assert_equal ok("OK head=center <YR_actual:0,PU_actual:0>"), @daemon.act("center", "")
@@ -84,7 +192,8 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "joy\tjoy", "surprised\tsurprised", "sad\tsad", "angry\tangry", "led_red\tLED red",
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
-              "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest"], @lines
+              "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
+              "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop"], @lines
   end
 
   def test_a_bridge_call_prints_the_action_line
@@ -125,7 +234,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red].each do |name|
+    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop].each do |name|
       assert IosApp.respond_to?(name)
     end
   end

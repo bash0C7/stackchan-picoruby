@@ -241,6 +241,15 @@ makes the VM and the Xcode project, and Xcode MCP (`.mcp.json`) builds, starts
 the app with `-StackchanBatch "actions"` and reads its console.
 Device builds are signed and need a valid Apple Development certificate.
 
+Both apps have an automatic mode: the app calls `auto_start` once, `auto_step`
+about every 1.5 seconds, and `auto_stop` at the end. Each step sets the LEDs and
+the face from fixed cycles and moves the head to the next pose; the head moves
+again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
+Intelligence (Foundation Models) for a reply instead — to a head touch if there
+was one, else to the next fixed question — and the reply is spoken through the
+robot. The iPhone app also has a `Chat` button: it sends the text field to the model
+and shows the reply on the robot without speaking it.
+
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.
 `rake acceptance:darwin` builds both apps for the device, runs the iPhone app

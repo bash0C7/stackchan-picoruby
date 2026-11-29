@@ -134,3 +134,70 @@ unless Object.const_defined?(:Task)
     end
   end
 end
+
+unless Object.const_defined?(:FoundationModel)
+  module FoundationModel
+    class UnavailableError < RuntimeError; end
+    class GenerationError < RuntimeError; end
+    class TimeoutError < GenerationError; end
+
+    class Session
+      @reply = "やあ"
+      @error = nil
+      @unavailable = nil
+      @prompts = []
+      @instructions = []
+
+      def self.reset
+        @reply = "やあ"
+        @error = nil
+        @unavailable = nil
+        @prompts = []
+        @instructions = []
+      end
+
+      def self.reply=(value)
+        @reply = value
+      end
+
+      def self.error=(value)
+        @error = value
+      end
+
+      def self.unavailable=(value)
+        @unavailable = value
+      end
+
+      def self.reply
+        @reply
+      end
+
+      def self.error
+        @error
+      end
+
+      def self.unavailable
+        @unavailable
+      end
+
+      def self.prompts
+        @prompts
+      end
+
+      def self.instructions
+        @instructions
+      end
+
+      def initialize(instructions:)
+        raise Session.unavailable if Session.unavailable
+        Session.instructions << instructions
+      end
+
+      def respond(prompt, timeout_ms: nil)
+        Session.prompts << [prompt, timeout_ms]
+        raise Session.error if Session.error
+        Session.reply
+      end
+    end
+  end
+end

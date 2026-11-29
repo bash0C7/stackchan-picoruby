@@ -15,6 +15,7 @@ module StackChan
       def on_reply: () { (Session, String) -> void } -> Array[^(Session, String) -> void]
       def every: (Integer ms) { (Session) -> void } -> Array[[Integer, ^(Session) -> void]]
       def hold: (Integer ms) -> Integer
+      def voice: (Session::_Voice obj) -> Session::_Voice
 
       private
 

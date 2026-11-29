@@ -1,25 +1,15 @@
 module StackchanSidecar
-  PERSONA = "あなたは小さな卓上ロボットの『スタックチャン』です。" \
-            "頭を撫でられたり、話しかけられたりしたら、その状況にあわせて" \
-            "日本語で1〜2文の短い返事をしてください。19文字以内に収まる長さで。" \
-            "ただの相槌や『はい』で済ませず、相手や場の状況に触れた具体的な返事をしてください。"
-
   TIMEOUT_MS   = 60_000
   DEFAULT_GAIN = 0.05
 
   class Service
-    def initialize(session:, say:)
-      @session = session
-      @say     = say
+    def initialize(mind:, say:)
+      @mind = mind
+      @say  = say
     end
 
     def respond(prompt, ctx = {})
-      situation = Service.situation(ctx)
-      full = situation.empty? ? prompt : "#{situation}\n\n問いかけ: #{prompt}"
-      @session.respond(full, timeout_ms: TIMEOUT_MS)
-    rescue FoundationModel::GenerationError => e
-      $stderr.write("[sidecar] respond error: #{e.class}: #{e.message}\n")
-      nil
+      @mind.respond(prompt, ctx)
     end
 
     def synthesize(text, gain = nil, rate = nil)
@@ -27,15 +17,6 @@ module StackchanSidecar
     rescue Say::Error, Wav::FormatError => e
       $stderr.write("[sidecar] synthesize error: #{e.class}: #{e.message}\n")
       nil
-    end
-
-    def self.situation(ctx)
-      return "" unless ctx.is_a?(Hash)
-      parts = []
-      parts << "今の表情: #{ctx[:last_face]}"               if ctx[:last_face]
-      parts << "自分が直前に言ったこと: 「#{ctx[:last_say]}」"   if ctx[:last_say]
-      parts << "直前に相手から聞いた話: 「#{ctx[:last_heard]}」" if ctx[:last_heard]
-      parts.empty? ? "" : "今の状況:\n- " + parts.join("\n- ")
     end
   end
 

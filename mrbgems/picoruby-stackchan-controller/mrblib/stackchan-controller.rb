@@ -11,7 +11,7 @@ module StackChan
     BUTTONS  = [:connect, :status]
 
     attr_reader :declared, :touch_handlers, :reply_handlers, :periodic
-    attr_accessor :hold_ms
+    attr_accessor :hold_ms, :voice
 
     def self.listing(declared)
       list = BUTTONS.map { |name| [name, nil] }
@@ -25,6 +25,7 @@ module StackChan
       @reply_handlers = []
       @periodic       = []
       @hold_ms        = nil
+      @voice          = nil
       @daemon         = nil
       @out            = ->(line) { puts line }
       BUILTINS.each { |name| define_action(name) }
@@ -34,7 +35,7 @@ module StackChan
              out: ->(line) { puts line })
       @out = out
       link = Link.new(central: central, clock: clock, hold: @hold_ms, log: log)
-      @daemon = Daemon.new(link: link, central: central, voice: voice, port: port, host: host, sidecar_uri: nil,
+      @daemon = Daemon.new(link: link, central: central, voice: voice || @voice, port: port, host: host, sidecar_uri: nil,
                            clock: clock, log: log, actions: @declared)
       @touch_handlers.each { |h| @daemon.on_touch(&h) }
       @reply_handlers.each { |h| @daemon.on_reply(&h) }

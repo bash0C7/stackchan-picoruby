@@ -15,6 +15,9 @@ paths:
 - bridgeは`App.__send__(method, String)`を呼んでstdoutを返すだけ。controllerは最初のcallでplatform centralに自己wireし、全action（built-in含む）を実methodとして定義する（`Controller#define_action`）。`method_missing`受けにすると`__send__`がC関数呼び出しになりBLE通知が届かない。
 - `actions`は引数付き呼び出しで`name<TAB>label`を1行ずつ出す。Swift（`Sources/`）はその行から1 action 1ボタンを生成する（`connect`はtoolbar）。iOSはtext fieldの内容を引数に渡し、SpeakはAVSpeechのμ-law hexをbuilt-in `speak_audio`へ渡す。
 - bridgeは1sごとに`tick`を呼ぶ。
+- `auto_start`/`auto_step`/`auto_stop`は`AutoDemo`を回すaction。Swiftが`auto_start`を1回、約1.5s間隔で`auto_step`を繰り返し、最後に`auto_stop`を呼ぶ。名前が`auto_`で始まるactionはSwiftがボタン列から隠す。
+- Rubyからのoutputのうち、`speak=`で始まる行はSwiftがどのaction呼び出しの後にも走査し、行の残りをTTSでロボットへ話す。Swiftが受け取れるRubyの出力はこの行だけ。
+- iOSの`app.rb`は`c.voice`に`StackChan::Controller::Mind.new(timeout_ms: 10_000)`を渡す（AI返答はFoundationModelsで作る）。ロボットは無通信のlinkを15sで切るため、返答は10sで打ち切る。
 - `-StackchanBatch "<verb args>;…"`起動時はVM open後に各行を順に呼び、出力各行を`[batch] <line>`、末尾に`[batch] end`を出してexit 0。`vm_call`は呼び出し中にprocess全体のstdout/stderrを取り込むため、batch行はVMの直列queue上で書く（別thread出力は実行中callか`tick`に混ざる）。
 
 ## VM Build・Gem一覧・Toolchain

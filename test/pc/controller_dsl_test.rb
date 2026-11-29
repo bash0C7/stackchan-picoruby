@@ -135,6 +135,36 @@ class ControllerDslTest < Picotest::Test
     assert_equal "held", @daemon.status[:link]
   end
 
+  def test_a_stored_voice_answers_chat_when_wire_gets_none
+    controller = StackChan.controller do |c|
+      c.voice StubVoice.new
+      c.action(:chatty) { |s, a| s.chat(a[0], speak: false) }
+    end
+    FakeClock.reset(0)
+    central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: FakeRobotRadio.new, log_fn: ->(_line) {})
+    controller.wire(central: central, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(_line) {})
+    assert_equal({ status: :ok, out: "hello", message: nil }, controller.act(:chatty, ["hi"]))
+  end
+
+  def test_a_voice_given_to_wire_wins_over_the_stored_one
+    stored = StubVoice.new
+    given = StubVoice.new
+    given.define_singleton_method(:respond) { |_text, _state| "given" }
+    controller = StackChan.controller do |c|
+      c.voice stored
+      c.action(:chatty) { |s, a| s.chat(a[0], speak: false) }
+    end
+    FakeClock.reset(0)
+    central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: FakeRobotRadio.new, log_fn: ->(_line) {})
+    controller.wire(central: central, voice: given, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(_line) {})
+    assert_equal({ status: :ok, out: "given", message: nil }, controller.act(:chatty, ["hi"]))
+  end
+
+  def test_voice_needs_an_object_that_responds_to_respond
+    assert_equal "voice: must respond to respond, got \"x\"", builder_error { |c| c.voice "x" }
+  end
+
+
   def test_an_action_named_like_a_built_in_is_rejected
     StackChan::Controller::BUILTINS.each do |name|
       assert_equal "action: #{name.inspect} is a built-in action", builder_error { |c| c.action(name) { |_s, _a| } }

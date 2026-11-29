@@ -3,6 +3,14 @@ App = StackChan.controller do |c|
 
   shown = :smile
 
+  auto = StackChan::Controller::AutoDemo.new(
+    faces: [:smile, :joy, :surprised, :neutral, :sad, :angry],
+    lights: [[:red, :blue, :solid], [:green, :yellow, :blink], [:blue, :cyan, :breathing], [:yellow, :magenta, :solid],
+             [:cyan, :white, :blink], [:magenta, :red, :breathing], [:white, :green, :solid]],
+    poses: [{ yaw_left: 40, pitch_up: 10 }, { yaw_right: 40, pitch_up: 0 }, { yaw_left: 0, pitch_up: 25 },
+            { yaw_right: 20, pitch_up: 15 }, { yaw_left: 20, pitch_up: 5 }, { yaw_left: 0, pitch_up: 0 }]
+  )
+
   c.action(:face, label: "顔をかえる") do |s, a|
     name = a[0] ? a[0].to_sym : (shown == :smile ? :joy : :smile)
     s.face(name)
@@ -29,4 +37,8 @@ App = StackChan.controller do |c|
     s.servo(yaw_left: 0, pitch_up: 0, time_ms: 400)
     "OK head_sweep"
   end
+
+  c.action(:auto_start, label: "自動スタート") { |s, _a| auto.start(s) }
+  c.action(:auto_step, label: "自動ステップ") { |s, _a| auto.step(s) }
+  c.action(:auto_stop, label: "自動ストップ") { |s, _a| auto.stop(s) }
 end

@@ -20,6 +20,8 @@ load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/args.rb"
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/builder.rb"
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb"
+load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/mind.rb"
+load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/auto_demo.rb"
 
 if name_prefix == "fake"
   load "#{root}/pc/stackchan-pico/app/fake_ble.rb"

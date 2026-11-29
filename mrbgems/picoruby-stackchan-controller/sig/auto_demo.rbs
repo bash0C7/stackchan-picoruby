@@ -1,0 +1,48 @@
+module StackChan
+  class Controller
+    class AutoDemo
+      type light = [SendBuilder::color_name, SendBuilder::color_name, Stackchan::BLE::FrameCodec::led_mode]
+      type pose = { ?yaw_left: Integer, ?yaw_right: Integer, ?pitch_up: Integer }
+
+      SERVO_REST_MS: Integer
+      TOUCH_PROMPT: String
+
+      @faces: Array[Stackchan::BLE::FrameCodec::face_name]
+      @lights: Array[light]
+      @poses: Array[pose]
+      @move_ms: Integer
+      @prompts: Array[String]
+      @ai_every: Integer?
+      @clock: ^() -> Integer
+      @steps: Integer
+      @face_i: Integer
+      @light_i: Integer
+      @pose_i: Integer
+      @prompt_i: Integer
+      @touched: bool
+      @servo_free_at: Integer
+
+      def initialize: (
+        faces: Array[Stackchan::BLE::FrameCodec::face_name],
+        lights: Array[light],
+        poses: Array[pose],
+        ?move_ms: Integer,
+        ?prompts: Array[String],
+        ?ai_every: Integer?,
+        ?clock: ^() -> Integer
+      ) -> void
+
+      def start: (Session s) -> String
+      def step: (Session s) -> Array[String]
+      def stop: (Session s) -> String
+      def touched: (untyped zone) -> true
+
+      private
+
+      def reset: () -> void
+      def chat_step: (Session s) -> Array[String]
+      def show: (Session s) -> String
+      def move: (Session s) -> String
+    end
+  end
+end
