@@ -49,11 +49,12 @@ module StackChan
       def step(s)
         @steps += 1
         snap = @camera ? @camera.snapshot : nil
-        seen = snap ? look(s, snap) : nil
-        return seen if seen
-        return chat_step(s) if @ai_every && @steps % @ai_every == 0
         mimic = snap && !snap[:faces].empty? ? biggest(snap[:faces]) : nil
-        lines = [show(s, mimic)]
+        lines = mimic ? [expression_line(mimic)] : []
+        seen = snap ? look(s, snap) : nil
+        return lines + seen if seen
+        return lines + chat_step(s) if @ai_every && @steps % @ai_every == 0
+        lines << show(s, mimic)
         lines << move(s) if @clock.call >= @servo_free_at
         lines
       end
@@ -163,9 +164,14 @@ module StackChan
         s.led(:left, left, mode: mode)
         s.led(:right, right, mode: mode)
         s.face(face)
-        line = "auto led=#{left}/#{right}/#{mode} face=#{face}"
-        return line unless mimic
-        "#{line} mimic=open:#{percent(mimic[:mouth_open])},smile:#{percent(mimic[:smile])},brow:#{percent(mimic[:brow])}"
+        "auto led=#{left}/#{right}/#{mode} face=#{face}"
+      end
+
+      def expression_line(face)
+        open = percent(face[:mouth_open])
+        smile = percent(face[:smile])
+        brow = percent(face[:brow])
+        "auto expression=#{AutoDemo.expression(face)} open:#{open} smile:#{smile} brow:#{brow}"
       end
 
       def percent(value)

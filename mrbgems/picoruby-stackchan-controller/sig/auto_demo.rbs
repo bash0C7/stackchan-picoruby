@@ -80,6 +80,7 @@ module StackChan
       def chat_step: (Session s) -> Array[String]
       def chat: (Session s, String prompt) -> Array[String]
       def show: (Session s, face_box? mimic) -> String
+      def expression_line: (face_box face) -> String
       def move: (Session s) -> String
       def turn: (Session s, pose pose) -> String
     end

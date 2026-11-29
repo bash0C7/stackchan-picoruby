@@ -171,7 +171,7 @@ class IosAppTest < Picotest::Test
     @daemon.act("auto_start", "")
     Vision::Camera.faces = [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }]
     result = @daemon.act("auto_step", "")[:out]
-    assert_equal ["auto servo=yaw_left=0 pitch_up=10",
+    assert_equal ["auto expression=neutral open:0 smile:0 brow:0", "auto servo=yaw_left=0 pitch_up=10",
                   "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "speak=いらっしゃい！"], result
   end
 
