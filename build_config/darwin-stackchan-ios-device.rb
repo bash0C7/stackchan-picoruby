@@ -65,4 +65,5 @@ MRuby::CrossBuild.new("ios-stackchan-device") do |conf|
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-drb-ble", __dir__)
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-stackchan-protocol", __dir__)
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-stackchan-controller", __dir__)
+  conf.gem gemdir: ENV["PICORUBY_FOUNDATION_MODEL_GEMDIR"] || File.expand_path("../vendor/picoruby-foundation-model", __dir__)
 end

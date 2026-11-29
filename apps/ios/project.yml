@@ -6,6 +6,8 @@ options:
 packages:
   PicoBLEDarwin:
     path: ${R2P2_DARWIN}/vendor/picoruby/mrbgems/picoruby-ble/ports/darwin/ext
+  FoundationModelMac:
+    path: ${PICORUBY_FOUNDATION_MODEL_GEMDIR}/ext/FoundationModelMac
 targets:
   Stackchan:
     type: application
@@ -22,6 +24,7 @@ targets:
     dependencies:
       - package: PicoBLEDarwin
         embed: true
+      - package: FoundationModelMac
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: Sources/Stackchan-Bridging-Header.h

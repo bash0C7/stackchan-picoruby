@@ -20,9 +20,20 @@ R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/bash0C7/R2P2-d
 R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/latest-deps"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
 
+FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/bash0C7/picoruby-foundation-model.git"
+FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
+FOUNDATION_MODEL_GEMDIR = ENV["PICORUBY_FOUNDATION_MODEL_GEMDIR"] || File.expand_path("vendor/picoruby-foundation-model", __dir__)
+
 namespace :vendor do
-  desc "Fetch both vendored build trees (R2P2-ESP32, R2P2-darwin)"
-  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup"]
+  desc "Fetch the vendored build trees (R2P2-ESP32, R2P2-darwin, picoruby-foundation-model)"
+  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup", "vendor:foundation_model:setup"]
+
+  namespace :foundation_model do
+    desc "Clone PICORUBY_FOUNDATION_MODEL_REPO@REF into PICORUBY_FOUNDATION_MODEL_GEMDIR for the iOS VM and app (skip if present)"
+    task :setup do
+      sh "git clone --branch #{FOUNDATION_MODEL_REF} #{FOUNDATION_MODEL_REPO} #{FOUNDATION_MODEL_GEMDIR}" unless Dir.exist?(FOUNDATION_MODEL_GEMDIR)
+    end
+  end
 
   namespace :r2p2_esp32 do
     desc "Clone R2P2_ESP32_REPO@R2P2_ESP32_REF into vendor/R2P2-ESP32 (skip if present)"
@@ -867,7 +878,8 @@ def apple_app_env(platform)
     "APP_SCHEME"          => app[:scheme],
     "APP_BUNDLE"          => app[:bundle],
     "MRUBY_CONFIG"        => File.expand_path("build_config/darwin-stackchan-#{platform}-sim.rb", __dir__),
-    "MRUBY_CONFIG_DEVICE" => File.expand_path("build_config/darwin-stackchan-#{platform}-device.rb", __dir__) }
+    "MRUBY_CONFIG_DEVICE" => File.expand_path("build_config/darwin-stackchan-#{platform}-device.rb", __dir__),
+    "PICORUBY_FOUNDATION_MODEL_GEMDIR" => FOUNDATION_MODEL_GEMDIR }
 end
 
 def apple_app_rake(platform, task, env = {})
