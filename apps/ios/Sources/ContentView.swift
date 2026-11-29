@@ -8,7 +8,7 @@ struct AppAction: Identifiable {
     static func parse(_ listing: String) -> [AppAction] {
         listing.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-            guard parts.count == 2, parts[0] != "connect", !parts[0].hasPrefix("auto_") else { return nil }
+            guard parts.count == 2, parts[0] != "connect", !parts[0].hasPrefix("auto_"), !parts[0].hasPrefix("react_") else { return nil }
             return AppAction(name: parts[0], label: parts[1])
         }
     }
@@ -22,15 +22,19 @@ struct ContentView: View {
     @State private var text: String = "ぼくスタックチャン、かわいいよ"
     @State private var speaking: Bool = false
     @State private var actions: [AppAction] = []
-    @State private var auto: Bool = false
-    @State private var autoTask: Task<Void, Never>?
+    @State private var mode: String?
+    @State private var modeTask: Task<Void, Never>?
+
+    private var running: Bool { mode != nil }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if auto {
+                    if mode == "react" {
                         group("Camera") { CameraPanel() }
+                    }
+                    if running {
                         group("Output") { outputView }
                     }
 
@@ -40,7 +44,7 @@ struct ContentView: View {
                                 .textFieldStyle(.roundedBorder)
                             Button("Speak") { speak() }
                                 .buttonStyle(.glass)
-                                .disabled(speaking || auto || text.isEmpty)
+                                .disabled(speaking || running || text.isEmpty)
                         }
                     }
 
@@ -49,12 +53,12 @@ struct ContentView: View {
                             ForEach(actions) { action in
                                 Button(action.label) { send(action.name, text) }
                                     .buttonStyle(.glass)
-                                    .disabled(auto)
+                                    .disabled(running)
                             }
                         }
                     }
 
-                    if !auto {
+                    if !running {
                         group("Output") { outputView }
                     }
                 }
@@ -71,16 +75,20 @@ struct ContentView: View {
                     .tint(statusColor)
                     .disabled(busy)
                 }
-                ToolbarItem(placement: .bottomBar) {
-                    Button(auto ? "Auto ON" : "Auto") {
-                        toggleAuto()
-                    }
-                    .buttonStyle(.glass)
-                    .tint(auto ? .orange : .accentColor)
-                }
+                ToolbarItem(placement: .bottomBar) { modeButton("auto", "Auto") }
+                ToolbarItem(placement: .bottomBar) { modeButton("react", "React") }
             }
         }
         .onAppear { boot() }
+    }
+
+    private func modeButton(_ name: String, _ label: String) -> some View {
+        Button(mode == name ? "\(label) ON" : label) {
+            toggle(name)
+        }
+        .buttonStyle(.glass)
+        .tint(mode == name ? .orange : .accentColor)
+        .disabled(running && mode != name)
     }
 
     private var outputView: some View {
@@ -176,28 +184,29 @@ struct ContentView: View {
         }
     }
 
-    private func toggleAuto() {
-        if auto {
-            autoTask?.cancel()
+    private func toggle(_ name: String) {
+        if mode == name {
+            modeTask?.cancel()
             return
         }
-        auto = true
+        guard mode == nil else { return }
+        mode = name
         UIApplication.shared.isIdleTimerDisabled = true
-        autoTask = Task { await autoLoop() }
+        modeTask = Task { await loop(name) }
     }
 
-    private func autoLoop() async {
-        output = await callVM("auto_start", "")
+    private func loop(_ name: String) async {
+        output = await callVM("\(name)_start", "")
         while !Task.isCancelled {
-            let result = await callVM("auto_step", "")
+            let result = await callVM("\(name)_step", "")
             output = result.isEmpty ? "(no output)" : result
             await speakLines(result)
             let failed = result.split(separator: "\n").contains { $0.hasPrefix("busy:") || $0.hasPrefix("error:") }
             try? await Task.sleep(for: .seconds(failed ? 3 : 1.5))
         }
-        output = await callVM("auto_stop", "")
+        output = await callVM("\(name)_stop", "")
         UIApplication.shared.isIdleTimerDisabled = false
-        auto = false
+        mode = nil
     }
 
     private func speak() {

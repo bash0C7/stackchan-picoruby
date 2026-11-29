@@ -89,12 +89,13 @@ class IosAppTest < Picotest::Test
   end
 
   def test_chat_answers_the_reply_as_a_speak_line_and_shows_it_without_speaking
-    FoundationModel::Session.reply = "やっほー"
+    FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
     assert_equal ok("speak=やっほー"), @daemon.act("chat", "元気？")
     assert_equal ["<F:1,text:やっほー>\n"], @radio.rx_frames
     assert_equal [], @radio.speaker.played
     assert_equal [["元気？", 10_000]], FoundationModel::Session.prompts
-    assert_equal [StackChan::Controller::Mind::PERSONA], FoundationModel::Session.instructions
+    mind = StackChan::Controller::Mind
+    assert_equal [mind::PERSONA + mind::BODY_NOTE], FoundationModel::Session.instructions
   end
 
   def test_chat_without_a_reply_answers_reply_none
@@ -131,11 +132,13 @@ class IosAppTest < Picotest::Test
 
   def test_every_fifth_auto_step_asks_the_model_and_answers_a_speak_line
     @daemon.act("auto_start", "")
-    FoundationModel::Session.reply = "こんにちは！"
+    FoundationModel::Session.choice = { "say" => "こんにちは！", "face" => "joy" }
     results = auto_steps(5)
-    assert_equal ["auto chat=来てくれた人にあいさつして", "speak=こんにちは！"], results[4]
+    assert_equal ["auto chat=来てくれた人にあいさつして", "auto ai face=joy"], results[4][0, 2]
+    assert_equal "speak=こんにちは！", results[4][-1]
     assert_equal [["今の状況:\n- 今の表情: neutral\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
-    assert_equal "<F:1,text:こんにちは！>\n", @radio.rx_frames.last
+    shown = @radio.rx_frames.index("<F:1,text:こんにちは！>\n")
+    assert_equal "<F:2>\n", @radio.rx_frames[shown + 1]
     assert_equal [], @radio.speaker.played
   end
 
@@ -160,26 +163,27 @@ class IosAppTest < Picotest::Test
     assert_equal ["auto chat=来てくれた人にあいさつして"], results[4]
   end
 
-  def test_auto_start_and_stop_drive_the_front_camera
-    @daemon.act("auto_start", "")
-    @daemon.act("auto_stop", "")
+  def test_react_start_and_stop_drive_the_front_camera
+    @daemon.act("react_start", "")
+    @daemon.act("react_stop", "")
     assert_equal [:start, :stop], Vision::Camera.calls
   end
 
   def test_a_face_in_front_of_the_camera_gets_a_greeting_from_the_model
-    FoundationModel::Session.reply = "いらっしゃい！"
-    @daemon.act("auto_start", "")
+    FoundationModel::Session.choice = { "say" => "いらっしゃい！", "face" => "smile" }
+    @daemon.act("react_start", "")
     Vision::Camera.faces = [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }]
-    result = @daemon.act("auto_step", "")[:out]
-    assert_equal ["auto expression=neutral open:0 smile:0 brow:0", "auto servo=yaw_left=0 pitch_up=10",
-                  "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "speak=いらっしゃい！"], result
+    result = @daemon.act("react_step", "")[:out]
+    assert_equal ["auto expression=neutral open:0 smile:0 brow:0 turn:0",
+                  "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "auto ai face=smile",
+                  "speak=いらっしゃい！"], result
   end
 
   def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt
     FoundationModel::Session.reply = "RubyKaigi"
-    @daemon.act("auto_start", "")
+    @daemon.act("react_start", "")
     Vision::Camera.text = "RubvKaigi"
-    @daemon.act("auto_step", "")
+    @daemon.act("react_step", "")
     assert_equal ["RubvKaigi", 4_000], FoundationModel::Session.prompts[0]
     assert_equal StackChan::Controller::Mind::CORRECT_INSTRUCTIONS, FoundationModel::Session.instructions[0]
     question = FoundationModel::Session.prompts[1][0].split("問いかけ: ")[-1]
@@ -220,7 +224,8 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
               "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
-              "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop"], @lines
+              "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
+              "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 
   def test_a_bridge_call_prints_the_action_line
@@ -261,7 +266,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop].each do |name|
+    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop, :react_start, :react_step, :react_stop].each do |name|
       assert IosApp.respond_to?(name)
     end
   end

@@ -247,16 +247,26 @@ the face from fixed cycles and moves the head to the next pose; the head moves
 again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
 Intelligence (Foundation Models) for a reply instead — to a head touch if there
 was one, else to the next fixed question — and the reply is spoken through the
-robot. The iPhone app also watches its front camera (picoruby-vision): new text held
-up to the camera is corrected by the model, shown on the robot and becomes the
-question, and a face appearing in front of an empty camera turns the head toward
-it and gets a greeting. These reactions take the step's place and come at most
-once every 20 seconds. While a face is in view, the robot copies its expression
-(smile, joy, surprised, sad, angry or neutral, from the mouth and brow shape)
-instead of cycling faces, and the first line of each step's output names the
-matched expression with its mouth and brow numbers
-(`auto expression=smile open:10 smile:6 brow:10`). While the automatic mode runs, the app shows the camera
-with a box on each face and each recognized line, next to the output. The iPhone app also has a
+robot. On the iPhone the model also picks the robot's face with each reply.
+
+The iPhone app also has a `React` mode (`react_start`, `react_step`,
+`react_stop`), which watches the front camera (picoruby-vision) instead of
+cycling. New text held up to the camera is corrected by the model, shown on the
+robot and becomes the question, and a face appearing in front of an empty
+camera gets a greeting; these come at most once every 20 seconds. While a face
+is in view, the robot copies its expression (smile, joy, surprised, sad, angry
+or neutral, from the mouth and brow shape) and turns its head the way the face
+is turned, without the 3-second rest: when the person looks to their right, the
+robot looks to its left, so both look the same way. This is the only thing that
+moves the head in React; greetings, text and replies do not. Stand the iPhone
+upright next to the robot, its front camera facing the same way as the robot.
+Every fifth step talks with
+the model while a face is in view, and the question carries that face's
+expression. With no face in view the robot stays still. The first line of each
+step's output names the matched expression with its mouth, brow and turn
+numbers (`auto expression=smile open:10 smile:6 brow:10 turn:-20`). While React
+runs, the app shows the camera with a box on each face and each recognized
+line, next to the output. The iPhone app also has a
 `Chat` button: it sends the text field to the model and shows the reply on the
 robot without speaking it.
 

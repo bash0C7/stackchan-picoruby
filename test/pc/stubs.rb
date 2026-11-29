@@ -147,6 +147,8 @@ unless Object.const_defined?(:FoundationModel)
       @unavailable = nil
       @prompts = []
       @instructions = []
+      @choice = { "say" => "やあ", "face" => "joy" }
+      @fields = []
 
       def self.reset
         @reply = "やあ"
@@ -154,6 +156,20 @@ unless Object.const_defined?(:FoundationModel)
         @unavailable = nil
         @prompts = []
         @instructions = []
+        @choice = { "say" => "やあ", "face" => "joy" }
+        @fields = []
+      end
+
+      def self.choice=(value)
+        @choice = value
+      end
+
+      def self.choice
+        @choice
+      end
+
+      def self.fields
+        @fields
       end
 
       def self.reply=(value)
@@ -197,6 +213,13 @@ unless Object.const_defined?(:FoundationModel)
         Session.prompts << [prompt, timeout_ms]
         raise Session.error if Session.error
         Session.reply
+      end
+
+      def choose(prompt, fields, timeout_ms: nil)
+        Session.prompts << [prompt, timeout_ms]
+        Session.fields << fields
+        raise Session.error if Session.error
+        Session.choice
       end
     end
   end
