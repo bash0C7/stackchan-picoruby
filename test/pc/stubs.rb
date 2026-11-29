@@ -201,3 +201,43 @@ unless Object.const_defined?(:FoundationModel)
     end
   end
 end
+
+unless Object.const_defined?(:Vision)
+  module Vision
+    module Camera
+      @faces = []
+      @text = ""
+      @calls = []
+
+      def self.reset
+        @faces = []
+        @text = ""
+        @calls = []
+      end
+
+      def self.faces=(value)
+        @faces = value
+      end
+
+      def self.text=(value)
+        @text = value
+      end
+
+      def self.calls
+        @calls
+      end
+
+      def self.start(position: :front, interval_ms: 500, text_interval_ms: 2000)
+        @calls << :start
+      end
+
+      def self.stop
+        @calls << :stop
+      end
+
+      def self.snapshot
+        { state: "running", faces: @faces, text: @text, seq: 0 }
+      end
+    end
+  end
+end

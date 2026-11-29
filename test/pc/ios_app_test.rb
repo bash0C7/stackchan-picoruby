@@ -18,6 +18,7 @@ class IosAppTest < Picotest::Test
   def setup
     FakeClock.reset(0)
     FoundationModel::Session.reset
+    Vision::Camera.reset
     src = File.open("#{ENV['STACKCHAN_REPO_ROOT']}/apps/ios/app.rb", "r") { |f| f.read }
     File.open(PATH, "w") { |f| f.write(src.sub("App = ", "IosApp = ")) }
     load PATH
@@ -157,6 +158,32 @@ class IosAppTest < Picotest::Test
       $stderr = saved
     end
     assert_equal ["auto chat=来てくれた人にあいさつして"], results[4]
+  end
+
+  def test_auto_start_and_stop_drive_the_front_camera
+    @daemon.act("auto_start", "")
+    @daemon.act("auto_stop", "")
+    assert_equal [:start, :stop], Vision::Camera.calls
+  end
+
+  def test_a_face_in_front_of_the_camera_gets_a_greeting_from_the_model
+    FoundationModel::Session.reply = "いらっしゃい！"
+    @daemon.act("auto_start", "")
+    Vision::Camera.faces = [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }]
+    result = @daemon.act("auto_step", "")[:out]
+    assert_equal ["auto expression=neutral open:0 smile:0 brow:0", "auto servo=yaw_left=0 pitch_up=10",
+                  "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "speak=いらっしゃい！"], result
+  end
+
+  def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt
+    FoundationModel::Session.reply = "RubyKaigi"
+    @daemon.act("auto_start", "")
+    Vision::Camera.text = "RubvKaigi"
+    @daemon.act("auto_step", "")
+    assert_equal ["RubvKaigi", 4_000], FoundationModel::Session.prompts[0]
+    assert_equal StackChan::Controller::Mind::CORRECT_INSTRUCTIONS, FoundationModel::Session.instructions[0]
+    question = FoundationModel::Session.prompts[1][0].split("問いかけ: ")[-1]
+    assert_equal "（カメラに文字が映った）見せてくれた文字は「RubyKaigi」。この内容について、あなたの感想をひとこと話して", question
   end
 
   def test_auto_stop_shows_neutral_and_turns_the_leds_off

@@ -247,8 +247,16 @@ the face from fixed cycles and moves the head to the next pose; the head moves
 again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
 Intelligence (Foundation Models) for a reply instead — to a head touch if there
 was one, else to the next fixed question — and the reply is spoken through the
-robot. The iPhone app also has a `Chat` button: it sends the text field to the model
-and shows the reply on the robot without speaking it.
+robot. The iPhone app also watches its front camera (picoruby-vision): new text held
+up to the camera is corrected by the model, shown on the robot and becomes the
+question, and a face appearing in front of an empty camera turns the head toward
+it and gets a greeting. These reactions take the step's place and come at most
+once every 20 seconds. While a face is in view, the robot copies its expression
+(smile, joy, surprised, sad, angry or neutral, from the mouth and brow shape)
+instead of cycling faces. While the automatic mode runs, the app shows the camera
+with a box on each face and each recognized line, next to the output. The iPhone app also has a
+`Chat` button: it sends the text field to the model and shows the reply on the
+robot without speaking it.
 
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.
@@ -492,7 +500,8 @@ and build_configs each time.
 | [bash0C7/picoruby-ili9342](https://github.com/bash0C7/picoruby-ili9342) | LCD driver, drawing primitives in C | `build_config/esp32-stackchan.rb` |
 | [bash0C7/picoruby-py32-io-expander](https://github.com/bash0C7/picoruby-py32-io-expander) | PY32 I/O expander driver | same build_config |
 | [bash0C7/picoruby-scservo](https://github.com/bash0C7/picoruby-scservo) | Servo driver | same build_config |
-| [bash0C7/picoruby-foundation-model](https://github.com/bash0C7/picoruby-foundation-model) | Apple Foundation Models for the sidecar's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml` |
+| [bash0C7/picoruby-foundation-model](https://github.com/bash0C7/picoruby-foundation-model) | Apple Foundation Models for the sidecar's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `rake vendor:foundation_model:setup` for iOS |
+| [bash0C7/picoruby-vision](https://github.com/bash0C7/picoruby-vision) | Apple Vision faces and text from the iPhone's front camera | `rake vendor:vision:setup` (`PICORUBY_VISION_REPO`/`REF`/`GEMDIR`) |
 | [bash0C7/suppify](https://github.com/bash0C7/suppify) | Turns the AOT kernels into one mrbgem | `aot/suppify.pin` (`rake aot:setup`) |
 | [bash0C7/spinel](https://github.com/bash0C7/spinel) | Ruby-to-C compiler behind the AOT kernels | suppify's `spinel.pin` |
 | [bash0C7/picoruby-multicore](https://github.com/bash0C7/picoruby-multicore) | Runs a kernel on core 1 | `aot/multicore.pin` |

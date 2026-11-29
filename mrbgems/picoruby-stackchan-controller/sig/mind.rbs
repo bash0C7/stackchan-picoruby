@@ -6,13 +6,16 @@ module StackChan
       end
 
       PERSONA: String
+      CORRECT_INSTRUCTIONS: String
 
       @timeout_ms: Integer
+      @correct_timeout_ms: Integer
       @session: _Session?
 
       def self.situation: (untyped ctx) -> String
 
-      def initialize: (?timeout_ms: Integer, ?session: _Session?) -> void
+      def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?) -> void
+      def correct: (String text) -> String?
       def respond: (String prompt, ?Hash[Symbol, String?] ctx) -> String?
 
       private
