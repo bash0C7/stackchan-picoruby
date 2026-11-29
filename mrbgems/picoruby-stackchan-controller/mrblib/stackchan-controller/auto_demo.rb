@@ -3,21 +3,22 @@ module StackChan
     class AutoDemo
       SERVO_REST_MS = 3000
       TOUCH_PROMPT  = "頭をなでられたよ"
-      GREET_PROMPT  = "目の前に人が来たよ。挨拶して"
+      GREET_PROMPT  = "（カメラに人の顔が映った）目の前に来た人に、あなたから先に話しかけて"
       TEXT_LIMIT    = 80
       FACE_YAW_MAX  = 40
       FACE_PITCH    = 10
 
       def initialize(faces:, lights:, poses:, move_ms: 600, prompts: [], ai_every: nil, camera: nil,
-                     react_ms: 20_000, clock: -> { Machine.board_millis })
+                     corrector: nil, react_ms: 20_000, clock: -> { Machine.board_millis })
         @faces    = faces
         @lights   = lights
         @poses    = poses
         @move_ms  = move_ms
         @prompts  = prompts
         @ai_every = ai_every
-        @camera   = camera
-        @react_ms = react_ms
+        @camera    = camera
+        @corrector = corrector
+        @react_ms  = react_ms
         @clock    = clock
         reset
       end
@@ -76,10 +77,25 @@ module StackChan
         text = snap[:text]
         if !text.empty? && text != @last_text
           @last_text = text
-          return react(s, "見せてくれた文字は「#{text[0, TEXT_LIMIT]}」。これについてひとこと話して", nil)
+          return read(s, text)
         end
         return react(s, GREET_PROMPT, faces) if arrived
         nil
+      end
+
+      def read(s, raw)
+        @react_free_at = @clock.call + @react_ms
+        seen = one_line(raw)[0, TEXT_LIMIT]
+        fixed = @corrector ? @corrector.correct(seen) : nil
+        fixed = fixed ? one_line(fixed) : ""
+        fixed = seen if fixed.empty?
+        s.text(fixed)
+        lines = ["auto read=#{seen}", "auto fixed=#{fixed}"]
+        lines.concat(chat(s, "（カメラに文字が映った）見せてくれた文字は「#{fixed}」。この内容について、あなたの感想をひとこと話して"))
+      end
+
+      def one_line(text)
+        text.split("\n").join(" / ")
       end
 
       def react(s, prompt, faces)
@@ -92,7 +108,7 @@ module StackChan
       def toward(faces)
         biggest = faces[0]
         faces.each { |f| biggest = f if f[:width] * f[:height] > biggest[:width] * biggest[:height] }
-        offset = ((biggest[:x] + biggest[:width] / 2.0 - 0.5) * 2 * FACE_YAW_MAX).round
+        offset = ((0.5 - biggest[:x] - biggest[:width] / 2.0) * 2 * FACE_YAW_MAX).round
         offset = FACE_YAW_MAX if offset > FACE_YAW_MAX
         offset = -FACE_YAW_MAX if offset < -FACE_YAW_MAX
         offset >= 0 ? { yaw_left: offset, pitch_up: FACE_PITCH } : { yaw_right: -offset, pitch_up: FACE_PITCH }

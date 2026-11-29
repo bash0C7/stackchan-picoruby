@@ -99,6 +99,29 @@ class MindTest < Picotest::Test
     end
   end
 
+  def test_correct_asks_a_fresh_session_with_the_correction_instructions_each_time
+    FoundationModel::Session.reply = "リハーサル後"
+    mind = StackChan::Controller::Mind.new(timeout_ms: 10_000, correct_timeout_ms: 4_000)
+    assert_equal "リハーサル後", mind.correct("7ハーサル後")
+    mind.correct("昼食")
+    want = StackChan::Controller::Mind::CORRECT_INSTRUCTIONS
+    assert_equal [want, want], FoundationModel::Session.instructions
+    assert_equal [["7ハーサル後", 4_000], ["昼食", 4_000]], FoundationModel::Session.prompts
+  end
+
+  def test_a_failed_correction_answers_nil_and_writes_the_error_to_stderr
+    FoundationModel::Session.error = FoundationModel::TimeoutError.new("no reply")
+    saved = $stderr
+    capture = Capture.new
+    $stderr = capture
+    begin
+      assert_nil StackChan::Controller::Mind.new.correct("7ハーサル")
+    ensure
+      $stderr = saved
+    end
+    assert_equal "[mind] correct error: FoundationModel::TimeoutError: no reply\n", capture.out
+  end
+
   def test_an_unavailable_session_answers_nil_and_is_not_kept
     FoundationModel::Session.unavailable = FoundationModel::UnavailableError.new("Apple Intelligence is off")
     mind = StackChan::Controller::Mind.new

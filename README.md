@@ -248,9 +248,11 @@ again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
 Intelligence (Foundation Models) for a reply instead — to a head touch if there
 was one, else to the next fixed question — and the reply is spoken through the
 robot. The iPhone app also watches its front camera (picoruby-vision): new text held
-up to the camera becomes the question, and a face appearing in front of an empty
-camera turns the head toward it and gets a greeting. These reactions take the
-step's place and come at most once every 20 seconds. The iPhone app also has a
+up to the camera is corrected by the model, shown on the robot and becomes the
+question, and a face appearing in front of an empty camera turns the head toward
+it and gets a greeting. These reactions take the step's place and come at most
+once every 20 seconds. While the automatic mode runs, the app shows the camera
+with a box on each face and each recognized line, next to the output. The iPhone app also has a
 `Chat` button: it sends the text field to the model and shows the reply on the
 robot without speaking it.
 

@@ -29,6 +29,11 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    if auto {
+                        group("Camera") { CameraPanel() }
+                        group("Output") { outputView }
+                    }
+
                     group("Text") {
                         VStack(spacing: 8) {
                             TextField("Subtitle / Speak", text: $text)
@@ -49,13 +54,8 @@ struct ContentView: View {
                         }
                     }
 
-                    group("Output") {
-                        Text(output.isEmpty ? "—" : output)
-                            .font(.system(.caption, design: .monospaced))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .textSelection(.enabled)
-                            .padding()
-                            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
+                    if !auto {
+                        group("Output") { outputView }
                     }
                 }
                 .padding()
@@ -81,6 +81,15 @@ struct ContentView: View {
             }
         }
         .onAppear { boot() }
+    }
+
+    private var outputView: some View {
+        Text(output.isEmpty ? "—" : output)
+            .font(.system(.caption, design: .monospaced))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
+            .padding()
+            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
     }
 
     @ViewBuilder

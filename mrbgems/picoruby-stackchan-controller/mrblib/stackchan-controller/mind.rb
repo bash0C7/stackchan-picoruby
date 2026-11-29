@@ -15,9 +15,21 @@ module StackChan
         parts.empty? ? "" : "今の状況:\n- " + parts.join("\n- ")
       end
 
-      def initialize(timeout_ms: 60_000, session: nil)
-        @timeout_ms = timeout_ms
-        @session    = session
+      CORRECT_INSTRUCTIONS = "あなたはカメラの文字認識（OCR）の読み取り結果を直す係です。" \
+                             "読み間違いや欠けた文字を推測して自然な日本語に直し、直した文だけを1行で返してください。" \
+                             "説明や前置き、かぎかっこは付けないでください。"
+
+      def initialize(timeout_ms: 60_000, correct_timeout_ms: 5_000, session: nil)
+        @timeout_ms         = timeout_ms
+        @correct_timeout_ms = correct_timeout_ms
+        @session            = session
+      end
+
+      def correct(text)
+        FoundationModel::Session.new(instructions: CORRECT_INSTRUCTIONS).respond(text, timeout_ms: @correct_timeout_ms)
+      rescue FoundationModel::UnavailableError, FoundationModel::GenerationError => e
+        $stderr.write("[mind] correct error: #{e.class}: #{e.message}\n")
+        nil
       end
 
       def respond(prompt, ctx = {})

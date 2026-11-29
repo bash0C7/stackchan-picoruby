@@ -171,14 +171,19 @@ class IosAppTest < Picotest::Test
     @daemon.act("auto_start", "")
     Vision::Camera.faces = [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }]
     result = @daemon.act("auto_step", "")[:out]
-    assert_equal ["auto servo=yaw_left=0 pitch_up=10", "auto chat=目の前に人が来たよ。挨拶して", "speak=いらっしゃい！"], result
+    assert_equal ["auto servo=yaw_left=0 pitch_up=10",
+                  "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "speak=いらっしゃい！"], result
   end
 
-  def test_text_shown_to_the_camera_becomes_the_prompt
+  def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt
+    FoundationModel::Session.reply = "RubyKaigi"
     @daemon.act("auto_start", "")
-    Vision::Camera.text = "RubyKaigi"
+    Vision::Camera.text = "RubvKaigi"
     @daemon.act("auto_step", "")
-    assert_equal "見せてくれた文字は「RubyKaigi」。これについてひとこと話して", FoundationModel::Session.prompts[0][0].split("問いかけ: ")[-1]
+    assert_equal ["RubvKaigi", 4_000], FoundationModel::Session.prompts[0]
+    assert_equal StackChan::Controller::Mind::CORRECT_INSTRUCTIONS, FoundationModel::Session.instructions[0]
+    question = FoundationModel::Session.prompts[1][0].split("問いかけ: ")[-1]
+    assert_equal "（カメラに文字が映った）見せてくれた文字は「RubyKaigi」。この内容について、あなたの感想をひとこと話して", question
   end
 
   def test_auto_stop_shows_neutral_and_turns_the_leds_off
