@@ -57,9 +57,15 @@ module StackChan
         lines = @seen ? [expression_line(@seen)] : []
         reacted = snap ? look(s, snap) : nil
         return lines + reacted if reacted
+        return ["auto watching"] if @camera && !@seen
         return lines + chat_step(s) if @ai_every && @steps % @ai_every == 0
         lines << show(s, @seen)
-        lines << (@seen ? turn(s, mirror(@seen)) : move(s)) if @clock.call >= @servo_free_at
+        if @seen
+          tracked = track(s, mirror(@seen))
+          lines << tracked if tracked
+        elsif @clock.call >= @servo_free_at
+          lines << move(s)
+        end
         lines
       end
 
@@ -88,6 +94,12 @@ module StackChan
         @faces_seen    = 0
         @last_text     = ""
         @seen          = nil
+        @last_pose     = nil
+      end
+
+      def track(s, pose)
+        return nil if pose == @last_pose || @clock.call < @servo_free_at
+        turn(s, pose, 0)
       end
 
       def look(s, snap)
@@ -147,7 +159,6 @@ module StackChan
 
       def look_pose(look)
         return @seen ? toward([@seen]) : aim(0) if look == "person"
-        return aim(0) if look == "front"
         return { yaw_left: LOOK_YAW, pitch_up: FACE_PITCH } if look == "left"
         return { yaw_right: LOOK_YAW, pitch_up: FACE_PITCH } if look == "right"
         return { yaw_left: 0, pitch_up: LOOK_PITCH } if look == "up"
@@ -221,9 +232,10 @@ module StackChan
         turn(s, pose)
       end
 
-      def turn(s, pose)
+      def turn(s, pose, rest_ms = SERVO_REST_MS)
         s.servo(yaw_left: pose[:yaw_left], yaw_right: pose[:yaw_right], pitch_up: pose[:pitch_up], time_ms: @move_ms)
-        @servo_free_at = @clock.call + @move_ms + SERVO_REST_MS
+        @servo_free_at = @clock.call + @move_ms + rest_ms
+        @last_pose = pose
         parts = []
         parts << "yaw_left=#{pose[:yaw_left]}"   if pose[:yaw_left]
         parts << "yaw_right=#{pose[:yaw_right]}" if pose[:yaw_right]

@@ -54,6 +54,7 @@ module StackChan
       @faces_seen: Integer
       @last_text: String
       @seen: face_box?
+      @last_pose: pose?
 
       def initialize: (
         faces: Array[Stackchan::BLE::FrameCodec::face_name],
@@ -92,7 +93,8 @@ module StackChan
       def show: (Session s, face_box? mimic) -> String
       def expression_line: (face_box face) -> String
       def move: (Session s) -> String
-      def turn: (Session s, pose pose) -> String
+      def turn: (Session s, pose pose, ?Integer rest_ms) -> String
+      def track: (Session s, pose pose) -> String?
     end
   end
 end

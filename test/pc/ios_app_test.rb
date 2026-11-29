@@ -163,17 +163,17 @@ class IosAppTest < Picotest::Test
     assert_equal ["auto chat=来てくれた人にあいさつして"], results[4]
   end
 
-  def test_auto_start_and_stop_drive_the_front_camera
-    @daemon.act("auto_start", "")
-    @daemon.act("auto_stop", "")
+  def test_react_start_and_stop_drive_the_front_camera
+    @daemon.act("react_start", "")
+    @daemon.act("react_stop", "")
     assert_equal [:start, :stop], Vision::Camera.calls
   end
 
   def test_a_face_in_front_of_the_camera_gets_a_greeting_from_the_model
     FoundationModel::Session.choice = { "say" => "いらっしゃい！", "face" => "smile", "look" => "person" }
-    @daemon.act("auto_start", "")
+    @daemon.act("react_start", "")
     Vision::Camera.faces = [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }]
-    result = @daemon.act("auto_step", "")[:out]
+    result = @daemon.act("react_step", "")[:out]
     assert_equal ["auto expression=neutral open:0 smile:0 brow:0 turn:0",
                   "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "auto ai face=smile look=person",
                   "auto servo=yaw_left=0 pitch_up=10", "speak=いらっしゃい！"], result
@@ -181,9 +181,9 @@ class IosAppTest < Picotest::Test
 
   def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt
     FoundationModel::Session.reply = "RubyKaigi"
-    @daemon.act("auto_start", "")
+    @daemon.act("react_start", "")
     Vision::Camera.text = "RubvKaigi"
-    @daemon.act("auto_step", "")
+    @daemon.act("react_step", "")
     assert_equal ["RubvKaigi", 4_000], FoundationModel::Session.prompts[0]
     assert_equal StackChan::Controller::Mind::CORRECT_INSTRUCTIONS, FoundationModel::Session.instructions[0]
     question = FoundationModel::Session.prompts[1][0].split("問いかけ: ")[-1]
@@ -224,7 +224,8 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
               "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
-              "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop"], @lines
+              "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
+              "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 
   def test_a_bridge_call_prints_the_action_line
@@ -265,7 +266,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop].each do |name|
+    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop, :react_start, :react_step, :react_stop].each do |name|
       assert IosApp.respond_to?(name)
     end
   end
