@@ -159,7 +159,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/session.rb",
-      "line": 59,
+      "line": 61,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",

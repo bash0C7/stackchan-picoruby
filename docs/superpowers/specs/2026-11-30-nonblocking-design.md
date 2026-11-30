@@ -28,7 +28,7 @@ talk.join                                  # 済むまで待つ
 |---|---|---|
 | `s.chat`（`Mind#respond`） | `FoundationModel::Session#respond`・`#choose`のC関数が最大10s threadを止める | gemの`respond`・`choose`を、Swiftで生成を始めるC関数と結果を問うC関数に分け、Ruby側で`sleep_ms`しながら問う。Ruby APIは変えない。呼ぶ側は`Task.new { }`で包む |
 | `Mind#correct`（Reactの文字読み） | 同上（最大4s） | 同上 |
-| `s.speak_audio` / `s.say` | upload、再生時間の`sleep_ms`、`audio_done`のpollの間、linkを持ったまま | uploadと`audio_play`まではlinkを持ち、再生を待つ間は`unlocked`でlinkを手放す。built-in `play_audio`は`speak_audio`を`Task`で走らせてすぐ戻る |
+| `s.speak_audio` / `s.say` | upload、再生時間の`sleep_ms`、`audio_done`のpollの間、linkを持ったまま | chunkを1つ送るたびと再生を待つ間は`unlocked`でlinkを手放し、ほかのtaskの命令がchunkの間に入る。別の音声は送り終わるまで待つ。built-in `play_audio`は`speak_audio`を`Task`で走らせてすぐ戻る |
 | `s.face` / `s.led` / `s.text` / `s.servo` / `s.torque` / `s.selftest` / `s.read_pos` | robotの応答（BLE往復1回、上限3s） | 呼ぶ側が`Task.new { }`で包めば待たない。linkは1本なので、Task同士は`Daemon`の`@token`で順番に使う |
 | Swiftの`ContentView.loop` | `<mode>_step`の後、TTS合成と`speak_audio`を待ってから1.5s休む | `speakLines`を待たない。発話は別のSwift Taskで順に合成し、`play_audio`へ渡す |
 
@@ -58,7 +58,7 @@ talk.join                                  # 済むまで待つ
 ### controller
 
 - `Session`の命令は、呼んだTaskがlinkを持っていなければ`Daemon`から借りる。actionの中から呼んだときは今と同じで、借り直さない。`Task.new { s.chat(...) }`はそのまま動く。
-- `s.chat`は考えている間`unlocked`でlinkを手放す（今のまま）。`speak_audio`は再生を待つ間も手放す。
+- `s.chat`は考えている間`unlocked`でlinkを手放す（今のまま）。`speak_audio`はchunkの合間と再生を待つ間も手放す。
 - built-in actionに`play_audio`を足す。
 
 ### AutoDemo

@@ -62,7 +62,7 @@ module StackChan
           @token.pop
           @holder = held
         end
-        if @link.generation != generation || @link.state == :released
+        if @link.generation != generation || @link.state == :released || @link.state == :busy
           raise LinkChanged, "link changed while the token was handed back"
         end
         result

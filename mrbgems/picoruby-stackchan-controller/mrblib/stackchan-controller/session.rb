@@ -5,6 +5,7 @@ module StackChan
       AUDIO_POLL_MS       = 500
       AUDIO_TAIL_MS       = 400
       AUDIO_MARGIN_MS     = 600
+      AUDIO_YIELD_MS      = 10
 
       attr_reader :state
       attr_accessor :fallback_audio
@@ -16,6 +17,7 @@ module StackChan
         @log            = log
         @state          = { last_face: nil, last_say: nil, last_heard: nil, last_action: nil }
         @fallback_audio = nil
+        @uploading      = false
       end
 
       def face(name)
@@ -74,14 +76,21 @@ module StackChan
 
       def speak_audio(ulaw)
         @engine.linked do
+          @engine.unlocked { sleep_ms AUDIO_YIELD_MS } while @uploading
           n = ulaw.bytesize
-          @central.audio_begin(n)
-          i = 0
-          while i < n
-            @central.audio_chunk(ulaw.byteslice(i, AUDIO_CHUNK))
-            i += AUDIO_CHUNK
+          @uploading = true
+          begin
+            @central.audio_begin(n)
+            i = 0
+            while i < n
+              @engine.unlocked { sleep_ms AUDIO_YIELD_MS } if i > 0
+              @central.audio_chunk(ulaw.byteslice(i, AUDIO_CHUNK))
+              i += AUDIO_CHUNK
+            end
+            @central.audio_play
+          ensure
+            @uploading = false
           end
-          @central.audio_play
           @engine.unlocked { sleep_ms((n / 8) + AUDIO_TAIL_MS + AUDIO_MARGIN_MS) }
           limit = @central.audio_done_timeout_ms(n)
           waited = 0
