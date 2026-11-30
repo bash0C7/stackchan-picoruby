@@ -2,89 +2,80 @@
 
 ## 目的
 
-iPhoneのReactで、robotが考えている間や話している間も、頭が顔の向きを追い続けるようにする。そのために、controllerの`Session`の命令と、robotの音声再生が、終わるまでほかの処理を止めないようにする。待つ必要がある呼び出しは、今の書き方のまま待つ。
-
-## 待っている所
-
-### controller（iPhoneのVMは直列queue1本）
-
-| 呼び出し | 待つもの | 長さ |
-|---|---|---|
-| `s.chat` / `Mind#respond` | `FoundationModel::Session#respond`・`#choose`のC関数がVMのthreadを止める | 最大10s |
-| `Mind#correct`（Reactで文字を読んだとき） | 同上 | 最大4s |
-| `s.speak_audio` / `s.say` | upload（2048Bごとにrobotの応答を待つ）、再生時間（`n/8`+1000ms）、`audio_done`のpoll | 発話の長さ+1s以上 |
-| `s.face` / `s.led` / `s.text` / `s.servo` / `s.torque` | robotの応答（BLE往復） | 1回ごとに往復1つ、上限3s |
-| `s.selftest` / `s.read_pos` | robotの応答と、その中身 | 同上 |
-| Swiftの`ContentView.loop` | `<mode>_step`のあと`speakLines`（TTS合成と`speak_audio`）を待ってから1.5s休む | 上の合計 |
-
-### robot（`LinkLoop#tick`は20ms周期）
-
-| 処理 | 止めるもの |
-|---|---|
-| `Remote#perform_audio_play` → `AW88298#play_ulaw` | 発話を全部I2Sに書き終えるまで、BLE event・dRuby request・touch・LEDの処理が止まる |
-| `text`（字幕の描画、`glyph16`） | 描き終えるまでtickが進まない |
-| `face`（顔の描画） | 同上 |
+iPhoneのReactで、robotが考えている間や話している間も、頭が顔の向きを追い続けるようにする。待たせたくない処理は`Task.new { }`で包み、待つ処理は今の書き方のまま待つ。
 
 ## DSLの書き方
 
-blockもkeywordも付けない呼び出しは、今と同じく終わるまで待って結果を返す。`wait: false`を付けると、頼んだだけで戻り、`Pending`を返す。結果が要るときは、あとの`step`や`tick`で`Pending`に問う。
+mruby-taskの`Task`を使う。新しい語は足さない。
 
 ```ruby
-reply = s.chat("こんにちは")                # 返事が来るまで待つ
-job   = s.chat("こんにちは", wait: false)   # 頼んですぐ戻る
-job.done?                                  # 返事が来ていればtrue（待たない）
-job.value                                  # 返事（来ていなければ待つ）
-
-s.say("やあ")                              # 鳴り終わるまで待つ
-s.say("やあ", wait: false)                 # 合成とuploadをして再生を頼み、すぐ戻る
-
-detail = s.servo(yaw_left: 30)             # robotの応答（受けた時点の姿勢）を待つ
-s.servo(yaw_left: 30, wait: false)         # 送るだけ。応答は後で読む
+reply = s.chat("こんにちは")               # 返事が来るまで待つ
+talk  = Task.new { s.chat("こんにちは") }   # 頼んですぐ戻る
+talk.status == :DORMANT                    # 済んでいればtrue（待たない）
+talk.value                                 # 済んだ後の返事。例外で終わったらその例外
+talk.join                                  # 済むまで待つ
 ```
 
-`Pending`は`done?`と`value`だけを持つ。`done?`は待たずに状態を見る。`value`は終わるまで待つ。失敗は`value`で例外になる。
+- `Task#value`は待たずに今の結果を返す（済む前は`nil`）。`status`が`:DORMANT`になってから読む。
+- `Task.new`のblockは`self`がトップレベルの`main`で走る。block内で使うreceiverは先にlocal変数へ取る（`mind = @mind; Task.new { mind.correct(text) }`）。
+- robotのDSL（`StackChan.robot do |bot| … end`）のhandlerでも同じ書き方になる。robotの`LinkLoop`は`Task::Queue#pop`で20ms待つので、その間にほかのTaskが回る。
 
-robotのDSL（`StackChan.robot do |bot| … end`）の書き方は変えない。`bot.on_touch`・`bot.every`・`bot.remote`のhandlerは20msのtickの中で短く走る。発話の再生や`flash:`付きのLEDのように時間のかかるものは、engineがtickごとに少しずつ進める。
-
-### 選んだ形と、ほかの案
-
-| 案 | 書き方 | 依存 | 実装量 | test | 実行時overhead |
-|---|---|---|---|---|---|
-| **A: `wait: false`で`Pending`を返す（推奨）** | `s.chat(t, wait: false).done?` | 無し | 中（`Pending`1つ、各命令に`wait:`） | 時計を進めて`done?`を見るだけ | poll1回ごとに状態確認だけ |
-| B: blockを渡すと待たない | `s.chat(t) { \|s, reply\| … }` | 完了をtickで配る仕組み | 中〜大（Daemonに完了queue） | blockの呼ばれる順を固定する仕組みが要る | iOSのtickは1s周期なので、完了の配達が最大1s遅れる |
-| C: 待たない動詞を別に持つ | `s.ask(t)` / `s.answer` | 無し | 動詞が倍になる | 易しい | Aと同じ |
-
-推奨はA。理由: `AutoDemo`は`step`ごとに状態を見る作りで、`Pending`をstepで問う形がそのまま合う。動詞を増やさず、待つ・待たないを同じ名前で書ける。
-
-## 形
-
-### picoruby-foundation-model
-
-- `Session#ask(prompt, fields = nil, timeout_ms:)`は生成を始めてすぐ戻る。`fields`は`choose`と同じHash。
-- `Session#answer`は、生成中は`nil`、済めば`respond`か`choose`と同じ値を返す。timeoutと失敗は`answer`で`TimeoutError`・`GenerationError`になる。1つのSessionで同時に頼めるのは1件で、生成中の`ask`は前の生成を取り消す。
-- 今の`respond`・`choose`はそのまま残す（Macのsidecarと、待つ呼び出しが使う）。
+## 待っている所と、待たなくする方法
 
 ### controller
 
-- `Pending`（`done?` / `value`）を足す。`Session`の命令は`wait: false`で`Pending`を返す。
-- `s.chat(text, wait: false)`: `Mind#ask`で頼む。`done?`のたびに`Mind#answer`を問い、返事が来たら`on_reply`のhandlerを走らせ、`last_heard`を記録する。
-- `s.say` / `s.speak_audio`の`wait: false`: uploadと`audio_play`まで行って戻る。`done?`はrobotの`audio_done`を問う。built-in actionに`play_audio`（`speak_audio`の`wait: false`）を足し、Swiftはこれを呼ぶ。
-- `s.face` / `s.led` / `s.text` / `s.servo` / `s.torque`の`wait: false`: dRubyのrequestを書いて戻る。BLEの1本の流れでは応答が送った順に返るので、`Central`は応答待ちのFIFOを持ち、`done?`・`value`・次の待つ呼び出しが、来た順に応答を読む。
-- `AutoDemo`:
-  - 問いかけは`s.chat(prompt, wait: false)`で頼み、各stepで`done?`を見る。考えている間も、表情の真似と顔の向きへの追従を続ける。考えている間の各stepは`auto thinking`の行を足す。
-  - 返事が来たstepで、AIの選んだ表情を出し、`speak=<返事>`を出す。次の問いかけは、返事が来てから`ai_every` step後にする。
-  - Reactの文字読みは、`Mind#correct`も`ask`/`answer`で頼み、直った文が来たstepで字幕を出して問いかけを頼む。
-- Swiftの`ContentView.loop`は`speakLines`を待たない。発話は別のTaskで順に合成し、`play_audio`へ渡す。
+| 呼び出し | 今の待ち方 | 待たなくする方法 |
+|---|---|---|
+| `s.chat`（`Mind#respond`） | `FoundationModel::Session#respond`・`#choose`のC関数が最大10s threadを止める | gemの`respond`・`choose`を、Swiftで生成を始めるC関数と結果を問うC関数に分け、Ruby側で`sleep_ms`しながら問う。Ruby APIは変えない。呼ぶ側は`Task.new { }`で包む |
+| `Mind#correct`（Reactの文字読み） | 同上（最大4s） | 同上 |
+| `s.speak_audio` / `s.say` | upload、再生時間の`sleep_ms`、`audio_done`のpollの間、linkを持ったまま | uploadと`audio_play`まではlinkを持ち、再生を待つ間は`unlocked`でlinkを手放す。built-in `play_audio`は`speak_audio`を`Task`で走らせてすぐ戻る |
+| `s.face` / `s.led` / `s.text` / `s.servo` / `s.torque` / `s.selftest` / `s.read_pos` | robotの応答（BLE往復1回、上限3s） | 呼ぶ側が`Task.new { }`で包めば待たない。linkは1本なので、Task同士は`Daemon`の`@token`で順番に使う |
+| Swiftの`ContentView.loop` | `<mode>_step`の後、TTS合成と`speak_audio`を待ってから1.5s休む | `speakLines`を待たない。発話は別のSwift Taskで順に合成し、`play_audio`へ渡す |
 
 ### robot
 
-- `AW88298`に、少しずつ書く再生を足す。`start(ulaw)`で始め、`feed(now_ms)`をtickごとに呼ぶ。I2SのDMAに積んだ量（書いたms−経ったms）が一定を下回る間だけ、短い塊を復号して書くので、`I2S#write`がDMAの空きを待って止まらない。最後に無音を同じやり方で書く。
-- `Remote#perform_audio_play`はtickごとに`feed`を呼び、再生中は真を返す（linkの`release_after`を延ばす）。
-- 再生中に`audio_begin`から`audio_play`まで届いたら、今の再生の後に流す。待てるのは1件で、さらに届いたら待っている方を置き換える。`audio_done`は、最後に頼まれた音声が鳴り終わると真になる。
-- 字幕と顔の描画は、描く範囲を1tickごとに分けて進める。
+| 処理 | 今の待ち方 | 待たなくする方法 |
+|---|---|---|
+| `Remote#perform_audio_play` → `AW88298#play_ulaw` | 発話を全部I2Sに書き終えるまで`LinkLoop#tick`が止まり、BLE eventもdRuby requestも処理されない | 再生を`Task`で走らせる。I2SのDMAに積んだ量（書いたms−経ったms）が一定を下回るときだけ短い塊を書き、上回る間は`sleep_ms`で譲る。`I2S#write`はDMAの空きを待たずに戻る |
+| 再生中に次の音声が届く | `audio_begin`が再生中のbufferを捨てる | 今の再生の後に流す。待てるのは1件で、さらに届いたら待っている方を置き換える。`audio_done`は、最後に頼まれた音声が鳴り終わると真になる |
+| `text`（字幕、`glyph16`）・`face`の描画 | 描き終えるまで`tick`が止まる | 描画は1つの描画Taskだけが行い、Dispatcherは描く内容を渡してすぐ応答する。描画中に次が来たら、描き終えた後に最新の1件だけを描く（SPIを2つのTaskから触らない） |
+
+## 下回りの直し
+
+### R2P2-darwinのbridge（iOS・watchOS）
+
+`vm_call`は呼び出しごとに`mrb_task_run`を回し、これはready・waiting・suspendedのTaskが1つも無くなるまで戻らない（`mruby-task/src/task.c`の`task_run_body`）。そのため、呼び出しの中で`Task.new`すると、そのTaskが済むまで呼び出しが戻らない。
+
+- `vm_call`は`mrb_task_run_once`を回し、自分の呼び出しのTaskが済んだ時点で戻る。ほかのTaskは生かしておく。
+- 生きているTaskがある間、bridgeはVMの直列queueの上で短い間隔ごとに`mrb_task_run_once`を回し、呼び出しの無い間もTaskを進める。
+- StackChanに依らない一般の修正として、R2P2-darwinに入れる。
+
+### picoruby-foundation-model
+
+- Swiftに`fmm_session_start(handle, prompt, spec, timeout_ms)`と`fmm_session_poll(handle, text_out)`（済み・失敗・timeout・生成中の4つを返す）を足す。1つのSessionで同時に生成できるのは1件で、生成中の`start`は前の生成を取り消す。
+- Rubyの`respond`・`choose`は、`start`の後に`sleep_ms`しながら`poll`する。引数、戻り値、例外は今のまま。
+
+### controller
+
+- `Session`の命令は、呼んだTaskがlinkを持っていなければ`Daemon`から借りる。actionの中から呼んだときは今と同じで、借り直さない。`Task.new { s.chat(...) }`はそのまま動く。
+- `s.chat`は考えている間`unlocked`でlinkを手放す（今のまま）。`speak_audio`は再生を待つ間も手放す。
+- built-in actionに`play_audio`を足す。
+
+### AutoDemo
+
+- 問いかけは`Task.new { s.chat(asked, speak: false) }`で頼み、各stepで`status`を見る。考えている間も、表情の真似と顔の向きへの追従を続け、`auto thinking`の行を足す。
+- 済んだstepで、AIの選んだ表情を出し、`speak=<返事>`を出す。次の問いかけは、返事が来てから`ai_every` step後にする。
+- Reactの文字読みは、`Mind#correct`も`Task`で頼み、直った文が来たstepで字幕を出して問いかけを頼む。
+
+## 消すもの
+
+- `AW88298#play_ulaw`の、発話を1回で全部書く経路と、その後に無音を1回で書く`Remote::SILENCE_TAIL`の書き込み（無音も同じ塊の書き方で書く）。
+- Swiftの`loop`の中の`await speakLines(result)`。
 
 ## 確かめ方
 
-- pc suite: 時計を進めて、`Pending`の`done?`が返事の前は偽、後は真になること。`AutoDemo`が考えている間も`servo`を送り続け、返事のstepで`speak=`を出すこと。
-- device suite: `AW88298#feed`が1回に書く量がDMAの残りを超えないこと。再生中のtickでもdRuby requestに応えること。再生中に届いた次の音声が、前の再生の後に流れること。
+- pc suite（host VMは本物の`Task`を持つ）: `AutoDemo`が考えている間も`servo`を送り、返事が来たstepで`speak=`を出すこと。`Task`の中の`s.chat`が、actionの持つlinkと順番に使われること。
+- device suite: 再生のTaskが1回に書く量がDMAの残りを超えないこと。再生中もdRuby requestに応えること。再生中に届いた次の音声が前の再生の後に流れること。
+- picoruby-foundation-model: Macのexampleで、`respond`と`choose`が今と同じ値を返し、生成中に別のTaskが進むこと。
+- R2P2-darwin: 呼び出しの中で作ったTaskが、呼び出しが戻った後も進んで済むこと。
 - 実機: iPhoneのReactで、考えている間と話している間も`auto servo=`の行が出て、`robot=`の答えが前の命令の位置に届いていること。
