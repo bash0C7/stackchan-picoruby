@@ -62,15 +62,24 @@ VM, the Mac VM and `~/Applications/StackchanPico.app` (the daemon runs from
 
 ## Next
 
-The robot reboots now and then (#31). The one capture of it shows
-`A stack overflow in task picoruby_task` right after `[application]
-disconnected`. It has not recurred since the heap leak was fixed: over twenty
-robot-side releases and twelve minutes of iPhone use, `stack_free` read 3640
-bytes at its lowest. Whether that boot was short of heap when it overflowed is
-not known. Keep a `bin/capture-with-pty` capture (skill
-`stackchan-device-diagnose`) running while the robot is used, read
-`stackchan remote memory gc` and `stackchan remote stack_free` now and then,
-and read the end of the log after a reboot.
+The robot reboots now and then (#31) with `A stack overflow in task
+picoruby_task`, and the backtrace ends in the FreeRTOS overflow hook. Two
+captures hold it. One is right after `[application] disconnected`. The other
+came with `main`'s app, after 15 minutes with no central connected and no
+line logged since the last release; twelve minutes of iPhone use and over
+twenty releases before it had left `stack_free` at 3640 bytes. With nothing
+connected the robot still blinks every 5 s, polls touch and LEDs every 50 ms,
+ticks its link loop every 20 ms, and the scheduler steps GC between tasks.
+
+Catch the overflowing call chain with the CPU halted: OpenOCD
+(`board/esp32s3-builtin.cfg`) and `xtensa-esp32s3-elf-gdb` against
+`vendor/R2P2-ESP32/build/R2P2-ESP32.elf` with hardware breakpoints on
+`vApplicationStackOverflowHook` and `panic_abort`, then `info threads` and
+`thread apply all bt` on the hit. `/tmp/stackchan-picoruby-debug/arm-overflow-watch.sh`
+on this Mac starts both. Attaching resets the board. The CoreS3's USB
+interface sometimes stops answering (the serial monitor waits to reconnect and
+OpenOCD fails with `libusb_get_string_descriptor_ascii() failed`); only a
+power-cycle with the robot's power button brings it back.
 
 ## Going back
 
