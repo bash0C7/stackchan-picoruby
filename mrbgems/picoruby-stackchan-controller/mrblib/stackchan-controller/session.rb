@@ -19,99 +19,113 @@ module StackChan
       end
 
       def face(name)
-        @central.send { |b| b.face(name.to_sym) }
+        @engine.linked { @central.send { |b| b.face(name.to_sym) } }
         record(:face, last_face: name.to_s)
         nil
       end
 
       def led(side, color, mode: :solid)
-        @central.send { |b| b.led(color, side: side, mode: mode) }
+        @engine.linked { @central.send { |b| b.led(color, side: side, mode: mode) } }
         record(:led)
         nil
       end
 
       def servo(yaw_left: nil, yaw_right: nil, pitch_up: nil, time_ms: nil, velocity: nil)
-        @central.send do |b|
-          b.head(yaw_left: yaw_left, yaw_right: yaw_right, pitch_up: pitch_up, time_ms: time_ms, velocity: velocity)
+        detail = @engine.linked do
+          @central.send do |b|
+            b.head(yaw_left: yaw_left, yaw_right: yaw_right, pitch_up: pitch_up, time_ms: time_ms, velocity: velocity)
+          end
+          @central.last_detail_frame
         end
         record(:servo)
-        @central.last_detail_frame
+        detail
       end
 
       def torque(on)
-        @central.send { |b| b.torque(on: on) }
+        @engine.linked { @central.send { |b| b.torque(on: on) } }
         record(:torque)
         nil
       end
 
       def selftest
-        @central.send { |b| b.selftest }
+        detail = @engine.linked do
+          @central.send { |b| b.selftest }
+          @central.last_detail_frame
+        end
         record(:selftest)
-        @central.last_detail_frame
+        detail
       end
 
       def read_pos
-        @central.send { |b| b.read_pos }
-        parsed = Calibration.parse_raw_detail(@central.last_detail_frame.to_s)
+        detail = @engine.linked do
+          @central.send { |b| b.read_pos }
+          @central.last_detail_frame
+        end
+        parsed = Calibration.parse_raw_detail(detail.to_s)
         raise DeviceError, Calibration::UNKNOWN_POSITION if parsed[:yaw_raw].nil? || parsed[:pitch_raw].nil?
         parsed
       end
 
       def text(s, face: nil)
         index = face.is_a?(Symbol) ? Stackchan::BLE::FrameCodec::FACE_INDICES.fetch(face) : face
-        @central.raw_send(Stackchan::AI::FrameText.build(face_index: index, text: s))
+        @engine.linked { @central.raw_send(Stackchan::AI::FrameText.build(face_index: index, text: s)) }
         nil
       end
 
       def speak_audio(ulaw)
-        n = ulaw.bytesize
-        @central.audio_begin(n)
-        i = 0
-        while i < n
-          @central.audio_chunk(ulaw.byteslice(i, AUDIO_CHUNK))
-          i += AUDIO_CHUNK
-        end
-        @central.audio_play
-        sleep_ms((n / 8) + AUDIO_TAIL_MS + AUDIO_MARGIN_MS)
-        limit = @central.audio_done_timeout_ms(n)
-        waited = 0
-        until @central.audio_done?
-          raise TimeoutError, "<audio_done> timeout" if waited >= limit
-          sleep_ms AUDIO_POLL_MS
-          waited += AUDIO_POLL_MS
+        @engine.linked do
+          n = ulaw.bytesize
+          @central.audio_begin(n)
+          i = 0
+          while i < n
+            @central.audio_chunk(ulaw.byteslice(i, AUDIO_CHUNK))
+            i += AUDIO_CHUNK
+          end
+          @central.audio_play
+          @engine.unlocked { sleep_ms((n / 8) + AUDIO_TAIL_MS + AUDIO_MARGIN_MS) }
+          limit = @central.audio_done_timeout_ms(n)
+          waited = 0
+          until @central.audio_done?
+            raise TimeoutError, "<audio_done> timeout" if waited >= limit
+            @engine.unlocked { sleep_ms AUDIO_POLL_MS }
+            waited += AUDIO_POLL_MS
+          end
         end
         nil
       end
 
       def say(text, gain: nil, rate: nil)
         v = voice
-        @log.call("[checkpoint] synth_start")
-        ulaw = @engine.unlocked { v.synthesize(text, gain, rate) }
-        @log.call("[checkpoint] synth_done bytes=#{ulaw ? ulaw.bytesize : 0}")
-        @central.raw_send(Stackchan::AI::FrameText.build(face_index: nil, text: text))
-        @log.call("[checkpoint] subtitle_write_done")
-        speak_audio(ulaw) if ulaw
-        record(:say, last_say: text)
-        return "NG say: synthesis failed or timed out" unless ulaw
-        "OK say bytes=#{ulaw.bytesize}"
+        @engine.linked do
+          @log.call("[checkpoint] synth_start")
+          ulaw = @engine.unlocked { v.synthesize(text, gain, rate) }
+          @log.call("[checkpoint] synth_done bytes=#{ulaw ? ulaw.bytesize : 0}")
+          @central.raw_send(Stackchan::AI::FrameText.build(face_index: nil, text: text))
+          @log.call("[checkpoint] subtitle_write_done")
+          speak_audio(ulaw) if ulaw
+          record(:say, last_say: text)
+          ulaw ? "OK say bytes=#{ulaw.bytesize}" : "NG say: synthesis failed or timed out"
+        end
       end
 
       def chat(text, speak: true)
         v = voice
-        heard = @state.dup
-        reply = @engine.unlocked { v.respond(text, heard) }
-        record(:chat, last_heard: text)
-        if reply
-          @engine.reply_handlers.each { |h| h.call(self, reply) }
-          say(reply) if speak
-        elsif speak && @fallback_audio
-          speak_audio(@fallback_audio)
+        @engine.linked do
+          heard = @state.dup
+          reply = @engine.unlocked { v.respond(text, heard) }
+          record(:chat, last_heard: text)
+          if reply
+            @engine.reply_handlers.each { |h| h.call(self, reply) }
+            say(reply) if speak
+          elsif speak && @fallback_audio
+            speak_audio(@fallback_audio)
+          end
+          reply
         end
-        reply
       end
 
       def remote(msg, *args)
-        lines = @central.call_front(msg.to_sym, args)
+        lines = @engine.linked { @central.call_front(msg.to_sym, args) }
         record(:remote)
         lines
       end

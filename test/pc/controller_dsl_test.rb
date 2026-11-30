@@ -283,6 +283,29 @@ class ControllerDslTest < Picotest::Test
     assert_equal [[0x01, 0x20, 0xff]], @radio.speaker.played.map(&:bytes)
   end
 
+  def settle
+    i = 0
+    while i < 10
+      Task.pass
+      i += 1
+    end
+  end
+
+  def test_a_session_call_from_a_task_connects_and_takes_the_link_like_an_action
+    session = @daemon.session
+    task = Task.new { session.face(:joy) }
+    settle
+    assert_equal :DORMANT, task.status
+    assert_nil task.value
+    assert_equal ["<F:2>\n"], @radio.rx_frames
+  end
+
+  def test_play_audio_answers_at_once_and_a_task_plays_it
+    assert_equal "OK play_audio bytes=2", @app.__send__(:play_audio, "7f7f")[:out]
+    settle
+    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
+  end
+
   def test_status_does_not_touch_the_link
     result = @app.act(:status, [])
     assert_equal :ok, result[:status]

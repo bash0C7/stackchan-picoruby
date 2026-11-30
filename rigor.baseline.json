@@ -135,7 +135,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb",
-      "line": 212,
+      "line": 223,
       "column": 34,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -159,7 +159,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/session.rb",
-      "line": 53,
+      "line": 59,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",

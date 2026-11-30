@@ -6,6 +6,7 @@ final class VMExecutor {
     private let queue = DispatchQueue(label: "com.bash0c7.stackchan.vm")
     private var vm: UnsafeMutableRawPointer?
     private var timer: DispatchSourceTimer?
+    private var pump: DispatchSourceTimer?
 
     private init() {}
 
@@ -83,5 +84,13 @@ final class VMExecutor {
         }
         t.resume()
         self.timer = t
+        let p = DispatchSource.makeTimerSource(queue: queue)
+        p.schedule(deadline: .now(), repeating: .milliseconds(10))
+        p.setEventHandler { [weak self] in
+            guard let vm = self?.vm else { return }
+            vm_pump(vm)
+        }
+        p.resume()
+        self.pump = p
     }
 }

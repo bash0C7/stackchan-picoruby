@@ -21,6 +21,7 @@ module StackChan
         @session        = Session.new(central: central, engine: self, voice: voice, log: @log_fn)
         @token          = Task::Queue.new
         @token.push(true)
+        @holder         = nil
         @touch_handlers = []
         @reply_handlers = []
         @every          = []
@@ -45,13 +46,21 @@ module StackChan
         self
       end
 
+      def linked
+        return yield if @holder && @holder == Task.current
+        with_link { yield }
+      end
+
       def unlocked
         generation = @link.generation
+        held = @holder
+        @holder = nil
         @token.push(true)
         begin
           result = yield
         ensure
           @token.pop
+          @holder = held
         end
         if @link.generation != generation || @link.state == :released
           raise LinkChanged, "link changed while the token was handed back"
@@ -111,8 +120,7 @@ module StackChan
       end
 
       def tick
-        @token.pop
-        begin
+        hold do
           begin
             @link.tick(expire: @acting == 0)
           rescue StandardError => e
@@ -120,9 +128,11 @@ module StackChan
           end
           dispatch_touches
           run_every
-        ensure
-          @token.push(true)
         end
+      end
+
+      def play(ulaw)
+        guarded("play_audio") { linked { @session.speak_audio(ulaw) } }
       end
 
       def remote(msg, args = [])
@@ -135,15 +145,11 @@ module StackChan
       end
 
       def poll_touch
-        @token.pop
-        begin
+        hold do
           held = @link.state == :held
           @link.listening! if held
           event = @listen.shift
-          return event if event
-          held ? nil : { released: true }
-        ensure
-          @token.push(true)
+          event || (held ? nil : { released: true })
         end
       end
 
@@ -162,6 +168,11 @@ module StackChan
           ulaw = audio_bytes(arg)
           with_link { @session.speak_audio(ulaw) }
           "OK speak_audio bytes=#{ulaw.bytesize}"
+        when :play_audio
+          ulaw = audio_bytes(arg)
+          daemon = self
+          Task.new(name: "play_audio") { daemon.play(ulaw) }
+          "OK play_audio bytes=#{ulaw.bytesize}"
         else
           blk = @actions[key][:blk]
           args = Args.new(arg, flags: @actions[key][:flags])
@@ -216,17 +227,25 @@ module StackChan
       end
 
       def with_link
-        @token.pop
-        @acting += 1
-        begin
-          @link.act { yield }
-        ensure
+        hold do
+          @acting += 1
           begin
+            @link.act { yield }
+          ensure
             @acting -= 1
             dispatch_touches
-          ensure
-            @token.push(true)
           end
+        end
+      end
+
+      def hold
+        @token.pop
+        @holder = Task.current
+        begin
+          yield
+        ensure
+          @holder = nil
+          @token.push(true)
         end
       end
 

@@ -24,6 +24,7 @@ struct ContentView: View {
     @State private var actions: [AppAction] = []
     @State private var mode: String?
     @State private var modeTask: Task<Void, Never>?
+    @State private var speech: Task<Void, Never>?
 
     private var running: Bool { mode != nil }
 
@@ -156,7 +157,16 @@ struct ContentView: View {
     private func send(_ method: String, _ arg: String) {
         VMExecutor.shared.call(method, arg) { result in
             self.output = result.isEmpty ? "(no output)" : result
-            Task { await self.speakLines(result) }
+            self.queueSpeech(result)
+        }
+    }
+
+    private func queueSpeech(_ result: String) {
+        guard result.split(separator: "\n").contains(where: { $0.hasPrefix("speak=") }) else { return }
+        let previous = speech
+        speech = Task {
+            await previous?.value
+            await speakLines(result)
         }
     }
 
@@ -180,7 +190,7 @@ struct ContentView: View {
                 output += "\nspeech synthesis failed"
                 continue
             }
-            _ = await callVM("speak_audio", hex)
+            _ = await callVM("play_audio", hex)
         }
     }
 
@@ -200,7 +210,7 @@ struct ContentView: View {
         while !Task.isCancelled {
             let result = await callVM("\(name)_step", "")
             output = result.isEmpty ? "(no output)" : result
-            await speakLines(result)
+            queueSpeech(result)
             let failed = result.split(separator: "\n").contains { $0.hasPrefix("busy:") || $0.hasPrefix("error:") }
             try? await Task.sleep(for: .seconds(failed ? 3 : 1.5))
         }

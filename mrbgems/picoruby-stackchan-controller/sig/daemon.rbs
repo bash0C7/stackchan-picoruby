@@ -39,6 +39,7 @@ module StackChan
       @log_fn: ^(String) -> void
       @session: Session
       @token: _Token
+      @holder: untyped
       @touch_handlers: Array[^(Session, Symbol?) -> void]
       @reply_handlers: Array[^(Session, String) -> void]
       @every: Array[every_entry]
@@ -65,7 +66,9 @@ module StackChan
       def on_touch: () { (Session, Symbol?) -> void } -> self
       def on_reply: () { (Session, String) -> void } -> self
       def every: (Integer ms) { (Session) -> void } -> self
+      def linked: [T] () { () -> T } -> T
       def unlocked: [T] () { () -> T } -> T
+      def play: (String ulaw) -> void
       def start: () -> self
       def join: () -> untyped
       def status: () -> Hash[Symbol, untyped]
@@ -83,6 +86,7 @@ module StackChan
       def audio_bytes: (untyped arg) -> String
       def hex?: (String s) -> bool
       def with_link: [T] () { () -> T } -> T
+      def hold: [T] () { () -> T } -> T
       def dispatch_touches: () -> void
       def run_every: () -> void
       def handler: (String what) { () -> void } -> void
