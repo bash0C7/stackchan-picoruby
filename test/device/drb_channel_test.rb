@@ -193,6 +193,13 @@ class DrbChannelTest < Picotest::Test
     assert_equal StackChan::Robot::Remote::Lines, @front.memory.class
   end
 
+  def test_memory_with_gc_answers_the_same_line_after_collecting
+    subscribe
+    lines = @remote.memory("gc")
+    assert_equal 1, lines.size
+    assert_true lines[0].start_with?("<memory:")
+  end
+
   def test_servo_health_reports_each_axis_error_and_status
     @yaw.last_read_error = :no_header
     @yaw.last_status = nil
