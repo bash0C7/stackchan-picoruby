@@ -73,5 +73,5 @@ App = StackChan.controller do |c|
     auto.touched(zone)
     react.touched(zone)
   end
-  c.on_reply { |s, text| s.text(text, face: :smile) }
+  c.on_reply { |s, _text| s.face(:smile) }
 end

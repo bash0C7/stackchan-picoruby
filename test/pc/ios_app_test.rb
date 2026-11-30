@@ -98,10 +98,10 @@ class IosAppTest < Picotest::Test
     results
   end
 
-  def test_chat_answers_the_reply_as_a_speak_line_and_shows_it_without_speaking
+  def test_chat_answers_the_reply_as_a_speak_line_and_leaves_the_subtitle_to_the_speech
     FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
     assert_equal ok("speak=やっほー"), @daemon.act("chat", "元気？")
-    assert_equal ["<F:1,text:やっほー>\n"], @radio.rx_frames
+    assert_equal ["<F:1>\n"], @radio.rx_frames
     assert_equal [], @radio.speaker.played
     assert_equal [["元気？", 10_000]], FoundationModel::Session.prompts
     mind = StackChan::Controller::Mind
@@ -147,8 +147,9 @@ class IosAppTest < Picotest::Test
     assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
     assert_equal ["auto ai face=joy", "speak=こんにちは！"], results[5][0, 2]
     assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
-    shown = @radio.rx_frames.index("<F:1,text:こんにちは！>\n")
+    shown = @radio.rx_frames.rindex("<F:1>\n")
     assert_equal "<F:2>\n", @radio.rx_frames[shown + 1]
+    assert_equal false, @radio.rx_frames.any? { |f| f.include?("こんにちは") }
     assert_equal [], @radio.speaker.played
   end
 

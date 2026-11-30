@@ -208,6 +208,7 @@ struct ContentView: View {
                 output += "\nspeech synthesis failed"
                 continue
             }
+            _ = await callVM("subtitle", spoken)
             _ = await callVM("speak_audio", hex)
         }
     }
@@ -239,19 +240,11 @@ struct ContentView: View {
 
     private func speak() {
         speaking = true
-        output = "Synthesizing…"
-        let text = self.text
-        send("subtitle", text)
-        SpeechSynth.shared.synthesize(text: text) { hex in
-            guard let hex else {
-                self.output = "speech synthesis failed"
-                self.speaking = false
-                return
-            }
-            VMExecutor.shared.call("speak_audio", hex) { result in
-                self.output = result.isEmpty ? "(no output)" : result
-                self.speaking = false
-            }
+        output = "Speaking…"
+        let job = queueSpeech("speak=\(text)")
+        Task {
+            await job?.value
+            speaking = false
         }
     }
 }

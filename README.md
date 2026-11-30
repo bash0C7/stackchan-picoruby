@@ -271,7 +271,9 @@ line, next to the output. The iPhone app also has a
 speaks the reply. A button does not wait for the one before it: while the model thinks
 about a chat, the face, LED and head buttons still move the robot. A pressed
 button stays greyed until its action is done and its reply has been spoken,
-and Speak stays greyed while any action or speech is under way.
+and Speak stays greyed while any action or speech is under way. Speech on the
+iPhone is spoken one line at a time, in the order it was asked for, and each
+line's subtitle appears on the robot just before that line is spoken.
 
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.
