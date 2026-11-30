@@ -119,7 +119,7 @@ struct ContentView: View {
         VMExecutor.shared.start(bootSource: src) { result in
             DispatchQueue.main.async {
                 self.output = result
-                VMExecutor.shared.call("actions", "list") { listing in
+                VMExecutor.shared.callNow("actions", "list") { listing in
                     self.actions = AppAction.parse(listing)
                 }
                 if let batch = UserDefaults.standard.string(forKey: "StackchanBatch") {
@@ -230,7 +230,7 @@ struct ContentView: View {
                 self.speaking = false
                 return
             }
-            VMExecutor.shared.call("speak_audio", hex) { result in
+            VMExecutor.shared.call("play_audio", hex) { result in
                 self.output = result.isEmpty ? "(no output)" : result
                 self.speaking = false
             }

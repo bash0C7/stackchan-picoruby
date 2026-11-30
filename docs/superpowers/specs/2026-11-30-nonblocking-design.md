@@ -31,6 +31,8 @@ talk.join                                  # 済むまで待つ
 | `s.speak_audio` / `s.say` | upload、再生時間の`sleep_ms`、`audio_done`のpollの間、linkを持ったまま | chunkを1つ送るたびと再生を待つ間は`unlocked`でlinkを手放し、ほかのtaskの命令がchunkの間に入る。別の音声は送り終わるまで待つ。built-in `play_audio`は`speak_audio`を`Task`で走らせてすぐ戻る |
 | `s.face` / `s.led` / `s.text` / `s.servo` / `s.torque` / `s.selftest` / `s.read_pos` | robotの応答（BLE往復1回、上限3s） | 呼ぶ側が`Task.new { }`で包めば待たない。linkは1本なので、Task同士は`Daemon`の`@token`で順番に使う |
 | Swiftの`ContentView.loop` | `<mode>_step`の後、TTS合成と`speak_audio`を待ってから1.5s休む | `speakLines`を待たない。発話は別のSwift Taskで順に合成し、`play_audio`へ渡す |
+| Swiftのボタン・Connect・modeのstep（`VMExecutor.call`） | `vm_call`がactionの終わりまでVMの直列queueを止め、Chatが考えている間はほかのボタンも`tick`も待つ | `App.later`がactionを`Task`で始めてすぐ戻り、Swiftは`vm_pump`のあと`App.results`で済んだ順に受け取る |
+| iOSのSpeakボタン | `speak_audio`で再生が終わるまで待つ | `play_audio`へ渡す |
 
 ### robot
 

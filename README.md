@@ -267,8 +267,9 @@ step's output names the matched expression with its mouth, brow and turn
 numbers (`auto expression=smile open:10 smile:6 brow:10 turn:-20`). While React
 runs, the app shows the camera with a box on each face and each recognized
 line, next to the output. The iPhone app also has a
-`Chat` button: it sends the text field to the model and shows the reply on the
-robot without speaking it.
+`Chat` button: it sends the text field to the model and the robot shows and
+speaks the reply. A button does not wait for the one before it: while the model thinks
+about a chat, the face, LED and head buttons still move the robot.
 
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.

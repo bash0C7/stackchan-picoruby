@@ -34,7 +34,22 @@ class ControllerDslTest < Picotest::Test
     end
   end
 
-  def wire(controller, radio: nil)
+  class GateVoice < StubVoice
+    def initialize
+      @gate = Task::Queue.new
+    end
+
+    def open
+      @gate.push(true)
+    end
+
+    def respond(_text, _state)
+      @gate.pop
+      "hello"
+    end
+  end
+
+  def wire(controller, radio: nil, voice: StubVoice.new)
     FakeClock.reset(0)
     @radio = radio || FakeRobotRadio.new
     @central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: @radio, log_fn: ->(_line) {})
@@ -42,7 +57,7 @@ class ControllerDslTest < Picotest::Test
     @lines = []
     logs = @logs
     lines = @lines
-    @daemon = controller.wire(central: @central, voice: StubVoice.new, clock: -> { FakeClock.now },
+    @daemon = controller.wire(central: @central, voice: voice, clock: -> { FakeClock.now },
                               log: ->(line) { logs << line }, out: ->(line) { lines << line })
     controller
   end
@@ -377,6 +392,51 @@ class ControllerDslTest < Picotest::Test
     @app.__send__(:play_audio, clip_hex("01", 2))
     wait_audio
     assert_equal [0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
+  end
+
+  def test_later_prints_nothing_and_results_prints_the_finished_action_once
+    @app.later("7 face joy")
+    assert_equal [], @lines
+    settle
+    @app.results("")
+    assert_equal ["=7", "OK face=joy"], @lines
+    @app.results("")
+    assert_equal ["=7", "OK face=joy"], @lines
+  end
+
+  def test_later_passes_the_rest_of_the_line_as_the_argument
+    @app.later("8 parse hello  world")
+    settle
+    @app.results("")
+    assert_equal ["=8", "\"hello\"", "false", "hello  world"], @lines
+    @app.later("9 status")
+    settle
+    @app.results("")
+    assert_equal "=9", @lines[4]
+    assert_true @lines[5].start_with?("link=")
+  end
+
+  def test_later_prints_busy_and_error_lines_of_the_action
+    @radio.advertising = false
+    @app.later("3 face joy")
+    @app.later("4 nothing")
+    settle
+    @app.results("")
+    assert_equal ["=3", "busy: #{StackChan::Controller::Link::BUSY_MESSAGE}", "=4", "error: unknown action: nothing"], @lines
+  end
+
+  def test_an_action_from_later_finishes_while_a_chat_from_later_thinks
+    voice = GateVoice.new
+    @app = wire(app, voice: voice)
+    @app.later("1 chatty hi")
+    @app.later("2 face joy")
+    settle
+    @app.results("")
+    assert_equal ["=2", "OK face=joy"], @lines
+    voice.open
+    settle
+    @app.results("")
+    assert_equal ["=2", "OK face=joy", "=1", "hello"], @lines
   end
 
   def test_status_does_not_touch_the_link
