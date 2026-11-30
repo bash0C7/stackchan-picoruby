@@ -84,14 +84,14 @@ class MacAppTest < Picotest::Test
     assert_equal ["<text:こんにちは>\n"], @radio.rx_frames
   end
 
-  def test_chat_shows_the_reply_with_a_smile_then_says_it
+  def test_chat_smiles_then_says_the_reply_with_its_subtitle
     assert_equal ok("reply=stub返答:こんにちは"), act("chat", "こんにちは")
-    assert_equal ["<F:1,text:stub返答:こんにちは>\n", "<text:stub返答:こんにちは>\n"], @radio.rx_frames
+    assert_equal ["<F:1>\n", "<text:stub返答:こんにちは>\n"], @radio.rx_frames
   end
 
-  def test_chat_no_speak_shows_the_reply_only
+  def test_chat_no_speak_only_smiles
     assert_equal ok("reply=stub返答:こんにちは"), act("chat", "--no-speak", "こんにちは")
-    assert_equal ["<F:1,text:stub返答:こんにちは>\n"], @radio.rx_frames
+    assert_equal ["<F:1>\n"], @radio.rx_frames
   end
 
   def test_the_app_holds_the_link_for_ten_seconds

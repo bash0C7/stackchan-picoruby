@@ -24,7 +24,7 @@ paths:
 - frame語彙（`command`のHash key）: `yaw`は`<YL:0..100>`/`<YR:0..100>`（排他、YL優先）、`pitch`は`<PU:0..100>`（上のみ）、`timing`は`<T:ms>`か`<V:speed>`。稀に`<torque:on|off>`、`<selftest:run>`、`<read:pos>`（`calibrate`用）。
 - cold-bootはtorque OFF+`Face::Closed`。正面に合わせて`<torque:on>`する。
 - **位置detailの意味**: `<YL_actual:N,PU_actual:N>`（右向き`<YR_actual:N,PU_actual:N>`）は**受信時点の姿勢**（移動後ではない）。`unknown`=キャリブレーション要。移動後の値には`<read:pos>`（`<yaw_raw:N,pitch_raw:N>`）か次コマンドのdetailを使う。
-- **audio**: `audio_begin`→2048Bずつ`audio_chunk`（合間にほかの命令が入ってよい）→`audio_play`（予約だけして返り、reply送出後の次`LinkLoop#tick`が再生のtaskを始める。再生中もtickは回る。再生中に届いた音声は今の再生の後に流し、待つのは最新の1件。`audio_done`は待っている音声も再生中の音声も無いとき真）→再生時間（`n/8` ms+400ms+600ms）待って`audio_done`を500msごとにpoll。上限は`3300 + N*6/5` ms（30s〜180sにclamp、`Central#audio_done_timeout_ms`）。
+- **audio**: `audio_begin`→2048Bずつ`audio_chunk`（合間にほかの命令が入ってよい）→`audio_play(text)`（予約だけして返り、reply送出後の次`LinkLoop#tick`が再生のtaskを始める。`text`はそのclipの字幕で、robotはそのclipを鳴らし始めるときに描く。再生中もtickは回る。再生中に届いた音声は今の再生の後に流し、待つのは最新の1件（字幕も一緒）。`audio_done`は待っている音声も再生中の音声も無いとき真）→再生時間（`n/8` ms+400ms+600ms）待って`audio_done`を500msごとにpoll。上限は`3300 + N*6/5` ms（30s〜180sにclamp、`Central#audio_done_timeout_ms`）。
 - **CLIとController engine**:
   - built-in actionは`connect`/`status`/`calibrate`/`speak_audio`/`amp_volume`/`voice_gain`（`Controller::BUILTINS`）。`remote`/`touch`はCLI専用verb（`CLI::BUILTIN_VERBS`）。
   - face名は`angry / joy / neutral / sad / smile / surprised`（`FrameCodec::FACE_INDICES`）。`closed`はBLE indexを持たず`<torque:off>`で出る。

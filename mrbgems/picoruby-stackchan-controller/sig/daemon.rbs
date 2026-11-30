@@ -82,7 +82,7 @@ module StackChan
       def perform: (Symbol key, untyped arg) -> untyped
       def calibrate: (Args args) -> untyped
       def sample_pose: (Integer n) -> Calibration::position
-      def audio_bytes: (untyped arg) -> String
+      def audio_args: (untyped arg) -> [String, String?]
       def first_word: (untyped arg) -> String
       def amp_level: (String text) -> untyped
       def gain_value: (String text) -> (Integer | Float)

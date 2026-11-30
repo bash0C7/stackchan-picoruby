@@ -133,6 +133,9 @@ struct ContentView: View {
                 if let batch = UserDefaults.standard.string(forKey: "StackchanBatch") {
                     VMExecutor.shared.runBatch(batch)
                 }
+                if let steps = UserDefaults.standard.string(forKey: "StackchanPress") {
+                    Task { await self.press(steps) }
+                }
             }
         }
     }
@@ -162,9 +165,50 @@ struct ContentView: View {
         }
     }
 
+    private func press(_ steps: String) async {
+        try? FileManager.default.removeItem(at: pressLog)
+        for step in steps.split(separator: ";") {
+            let parts = step.split(separator: " ", maxSplits: 1).map(String.init)
+            let arg = parts.count > 1 ? parts[1] : ""
+            record("press \(step)")
+            switch parts[0] {
+            case "connect":
+                connect()
+                while busy { try? await Task.sleep(for: .milliseconds(100)) }
+            case "wait":
+                try? await Task.sleep(for: .seconds(Double(arg) ?? 0))
+            case "speak":
+                text = arg
+                speak()
+            default:
+                text = arg
+                send(parts[0], arg)
+            }
+        }
+        record("press end")
+    }
+
+    private var pressLog: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("press.log")
+    }
+
+    private func record(_ line: String) {
+        guard UserDefaults.standard.string(forKey: "StackchanPress") != nil else { return }
+        let data = Data(String(format: "%.3f %@\n", Date().timeIntervalSince1970, line).utf8)
+        if let handle = try? FileHandle(forWritingTo: pressLog) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: pressLog)
+        }
+    }
+
     private func send(_ method: String, _ arg: String) {
         inFlight.insert(method)
+        record("call \(method) \(arg)")
         VMExecutor.shared.call(method, arg) { result in
+            self.record("done \(method) \(result.split(separator: "\n").joined(separator: " | "))")
             self.output = result.isEmpty ? "(no output)" : result
             let job = self.queueSpeech(result)
             Task {
@@ -189,9 +233,12 @@ struct ContentView: View {
     }
 
     private func callVM(_ method: String, _ arg: String) async -> String {
-        await withCheckedContinuation { continuation in
+        record("call \(method) \(method == "speak_audio" ? "bytes=\(arg.prefix { $0 != " " }.count / 2)" : arg)")
+        let result = await withCheckedContinuation { continuation in
             VMExecutor.shared.call(method, arg) { continuation.resume(returning: $0) }
         }
+        record("done \(method) \(result.split(separator: "\n").joined(separator: " | "))")
+        return result
     }
 
     private func synthesize(_ text: String) async -> String? {
@@ -208,8 +255,7 @@ struct ContentView: View {
                 output += "\nspeech synthesis failed"
                 continue
             }
-            _ = await callVM("subtitle", spoken)
-            _ = await callVM("speak_audio", hex)
+            _ = await callVM("speak_audio", "\(hex) \(spoken)")
         }
     }
 

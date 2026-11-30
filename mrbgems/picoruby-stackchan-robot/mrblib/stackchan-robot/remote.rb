@@ -22,6 +22,7 @@ module StackChan
         @head         = head
         @touch_queue  = []
         @audio_buf    = String.new
+        @audio_text   = nil
         @audio_pending = false
         @player       = nil
         names = remote_handlers.keys
@@ -87,6 +88,7 @@ module StackChan
 
       def audio_begin(n)
         @audio_buf = String.new
+        @audio_text = nil
         @audio_pending = false
         true
       end
@@ -96,7 +98,8 @@ module StackChan
         @audio_buf.bytesize
       end
 
-      def audio_play
+      def audio_play(text = nil)
+        @audio_text = text
         @audio_pending = true
         true
       end
@@ -130,7 +133,10 @@ module StackChan
         if @audio_pending && !playing?
           @audio_pending = false
           clip = @audio_buf
+          shown = @audio_text
+          @audio_text = nil
           speaker = @speaker
+          text(shown) if shown
           @player = Task.new { speaker.play_ulaw(clip) } if speaker && clip.bytesize > 0
         end
         playing?

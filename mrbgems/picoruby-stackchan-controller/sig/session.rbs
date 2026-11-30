@@ -7,7 +7,7 @@ module StackChan
         def last_detail_frame: () -> String?
         def audio_begin: (Integer n) -> untyped
         def audio_chunk: (String? bytes) -> untyped
-        def audio_play: () -> untyped
+        def audio_play: (?String? text) -> untyped
         def audio_done?: () -> bool
         def audio_done_timeout_ms: (Integer n) -> Integer
         def call_front: (Symbol msg, Array[untyped] args) -> untyped
@@ -75,7 +75,7 @@ module StackChan
       def selftest: () -> String?
       def read_pos: () -> Calibration::position
       def text: (String s, ?face: Symbol | Integer | nil) -> nil
-      def speak_audio: (String ulaw) -> nil
+      def speak_audio: (String ulaw, ?String? text) -> nil
       def say: (String text, ?gain: untyped, ?rate: untyped) -> String
       def chat: (String text, ?speak: bool) -> String?
       def remote: (Symbol | String msg, *untyped args) -> untyped
