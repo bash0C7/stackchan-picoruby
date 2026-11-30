@@ -13,14 +13,24 @@ class AW88298
   def self.aw88298_reg06: (Integer sample_rate) -> Integer
   def self.aw88298_init_writes: (Integer sample_rate) -> Array[Array[Integer]]
 
-  CHUNK: Integer
+  PIECE_MS: Integer
+  LEAD_MS: Integer
+  TAIL_MS: Integer
 
   @i2c: _Bus
   @i2s: _Sink
+  @rate: Integer
+  @clock: ^() -> Integer
+  @nap: ^(Integer) -> untyped
+  @queued_until: Integer
 
   attr_reader i2s: _Sink
 
-  def initialize: (i2c: _Bus, i2s: _Sink) -> void
+  def initialize: (i2c: _Bus, i2s: _Sink, ?rate: Integer, ?clock: ^() -> Integer, ?nap: ^(Integer) -> untyped) -> void
   def init_amp: (Integer sample_rate) -> void
-  def play_ulaw: (String ulaw) -> untyped
+  def play_ulaw: (String ulaw) -> void
+
+  private
+
+  def feed: (String pcm) -> void
 end

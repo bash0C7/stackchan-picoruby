@@ -6,7 +6,6 @@ module StackChan
                    :servo_health]
 
       TOUCH_QUEUE_CAP = 16
-      SILENCE_TAIL = ("\x00" * 3200)
 
       class Lines < Array
         def write(s)
@@ -24,7 +23,7 @@ module StackChan
         @touch_queue  = []
         @audio_buf    = String.new
         @audio_pending = false
-        @audio_done   = false
+        @player       = nil
         names = remote_handlers.keys
         i = 0
         while i < names.size
@@ -89,7 +88,6 @@ module StackChan
       def audio_begin(n)
         @audio_buf = String.new
         @audio_pending = false
-        @audio_done = false
         true
       end
 
@@ -104,7 +102,7 @@ module StackChan
       end
 
       def audio_done
-        @audio_done
+        !@audio_pending && !playing?
       end
 
       def servo_health
@@ -122,16 +120,21 @@ module StackChan
       end
 
       def perform_audio_play
-        return unless @audio_pending
-        @audio_pending = false
-        if @speaker && @audio_buf.bytesize > 0
-          @speaker.play_ulaw(@audio_buf)
-          @speaker.i2s.write(SILENCE_TAIL)
+        if @audio_pending && !playing?
+          @audio_pending = false
+          clip = @audio_buf
+          speaker = @speaker
+          @player = Task.new { speaker.play_ulaw(clip) } if speaker && clip.bytesize > 0
         end
-        @audio_done = true
+        playing?
       end
 
       private
+
+      def playing?
+        player = @player
+        !player.nil? && player.status != :DORMANT
+      end
 
       def define_handler(name, handler)
         return if respond_to?(name, true)

@@ -285,7 +285,7 @@ class ControllerDslTest < Picotest::Test
 
   def settle
     i = 0
-    while i < 10
+    while i < 200
       Task.pass
       i += 1
     end

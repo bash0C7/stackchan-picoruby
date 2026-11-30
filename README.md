@@ -459,8 +459,10 @@ and sends it to the robot as dRuby calls over BLE.
 
 The PC side calls `audio_begin(N)` (N = mu-law byte count), sends the bytes with
 `audio_chunk` in 2048-byte calls, and calls `audio_play`, which reserves the
-playback and returns. The robot plays the buffer after it has written the
-reply, on its next link-loop tick. The PC waits `N / 8` ms plus 1 s, then
+playback and returns. On its next link-loop tick the robot starts a task that
+plays the buffer, and the link loop keeps answering dRuby calls and moving the
+head while it plays. A clip that arrives during playback plays after the
+current one; only the newest waiting clip is kept. The PC waits `N / 8` ms plus 1 s, then
 asks `audio_done` every 500 ms until it answers true, for at most
 `3300 + N × 6 / 5` ms clamped to 30-180 s.
 

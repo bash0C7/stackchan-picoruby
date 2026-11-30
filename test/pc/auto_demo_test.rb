@@ -66,7 +66,7 @@ class AutoDemoTest < Picotest::Test
   GREET = "auto chat=（カメラに人の顔が映った）目の前に来た人に、あなたから先に話しかけて"
   SEEN  = "auto expression=neutral open:0 smile:0 brow:0 turn:0"
   WATCHING = "auto watching state=running seq=0"
-  PASSES = 10
+  PASSES = 200
 
   class StubMind
     attr_reader :asked

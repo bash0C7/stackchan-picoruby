@@ -1,0 +1,93 @@
+class RemoteAudioTest < Picotest::Test
+  PASSES = 10
+
+  class HeldSpeaker
+    attr_reader :played
+
+    def initialize
+      @played = []
+      @gate = nil
+    end
+
+    def hold
+      @gate = Task::Queue.new
+    end
+
+    def release
+      gate = @gate
+      @gate = nil
+      gate.push(true)
+    end
+
+    def play_ulaw(clip)
+      @played << clip
+      gate = @gate
+      gate.pop if gate
+    end
+  end
+
+  def setup
+    @speaker = HeldSpeaker.new
+    @remote = StackChan::Robot::Remote.new(nil, speaker: @speaker)
+  end
+
+  def settle
+    i = 0
+    while i < PASSES
+      Task.pass
+      i += 1
+    end
+  end
+
+  def send_clip(bytes)
+    @remote.audio_begin(bytes.bytesize)
+    @remote.audio_chunk(bytes)
+    @remote.audio_play
+  end
+
+  def test_the_tick_starts_playback_and_returns_while_the_clip_plays
+    @speaker.hold
+    send_clip("ab")
+    assert_true @remote.perform_audio_play
+    settle
+    assert_equal ["ab"], @speaker.played
+    assert_true @remote.perform_audio_play
+    assert_false @remote.audio_done
+    @speaker.release
+    settle
+    assert_false @remote.perform_audio_play
+    assert_true @remote.audio_done
+  end
+
+  def test_a_clip_that_arrives_while_another_plays_follows_it
+    @speaker.hold
+    send_clip("first")
+    @remote.perform_audio_play
+    settle
+    send_clip("second")
+    assert_true @remote.perform_audio_play
+    settle
+    assert_equal ["first"], @speaker.played
+    assert_false @remote.audio_done
+    @speaker.release
+    settle
+    @remote.perform_audio_play
+    settle
+    assert_equal ["first", "second"], @speaker.played
+    assert_true @remote.audio_done
+  end
+
+  def test_of_two_clips_waiting_only_the_newer_one_plays
+    @speaker.hold
+    send_clip("first")
+    @remote.perform_audio_play
+    settle
+    send_clip("second")
+    send_clip("third")
+    @speaker.release
+    settle
+    @remote.perform_audio_play
+    settle
+    assert_equal ["first", "third"], @speaker.played
+  end
+end
