@@ -29,6 +29,7 @@ module StackChan
       @daemon         = nil
       @out            = ->(line) { puts line }
       @finished       = []
+      @later_tasks    = []
       BUILTINS.each { |name| define_action(name) }
     end
 
@@ -75,7 +76,7 @@ module StackChan
       name = rest[0, cut]
       text = rest[cut + 1, rest.size] || ""
       work = -> { finish(id, name, text) }
-      Task.new(name: "later") { work.call }
+      @later_tasks << Task.new(name: "later") { work.call }
       nil
     end
 
@@ -86,6 +87,15 @@ module StackChan
         @out.call("=#{id}")
         lines.each { |line| @out.call(line) }
       end
+      running = []
+      @later_tasks.each do |task|
+        if task.status == :DORMANT
+          task.close
+        else
+          running << task
+        end
+      end
+      @later_tasks = running
       nil
     end
 

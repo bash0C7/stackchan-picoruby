@@ -130,6 +130,11 @@ module StackChan
       end
 
       def perform_audio_play
+        player = @player
+        if player && player.status == :DORMANT
+          player.close
+          @player = nil
+        end
         if @audio_pending && !playing?
           @audio_pending = false
           clip = @audio_buf

@@ -89,6 +89,22 @@ class RemoteAudioTest < Picotest::Test
     assert_equal ["いち", "さん"], @screen.drawn
   end
 
+  def test_played_clips_leave_no_task_behind
+    GC.start
+    before = ObjectSpace.count_objects[:T_DATA]
+    i = 0
+    while i < 20
+      send_clip("clip#{i}")
+      @remote.perform_audio_play
+      settle
+      @remote.perform_audio_play
+      i += 1
+    end
+    GC.start
+    assert_true ObjectSpace.count_objects[:T_DATA] - before <= 1
+    assert_true @remote.audio_done
+  end
+
   def test_a_clip_without_a_subtitle_draws_nothing
     send_clip("ab")
     @remote.perform_audio_play

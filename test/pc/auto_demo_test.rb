@@ -394,6 +394,33 @@ class AutoDemoTest < Picotest::Test
     assert_equal [WATCHING, "speak=いいね"], step
   end
 
+  def live_data
+    GC.start
+    ObjectSpace.count_objects[:T_DATA]
+  end
+
+  def test_chats_leave_no_task_behind_once_they_are_answered
+    build(ai_every: 2, prompts: PROMPTS)
+    out(:auto_start)
+    before = live_data
+    20.times do
+      @clock.now += 4_000
+      step
+    end
+    assert_true @voice.asked.size >= 5
+    assert_true live_data - before <= 1
+  end
+
+  def test_reading_text_leaves_no_task_behind_once_it_is_talked_about
+    build_with_camera
+    @camera.text = "Ruby"
+    before = live_data
+    step
+    step
+    assert_equal [WATCHING, "speak=いいね"], step
+    assert_equal 0, live_data - before
+  end
+
   def test_new_text_is_read_and_talked_about_once
     build_with_camera
     @camera.text = "Ruby"
