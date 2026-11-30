@@ -329,7 +329,7 @@ rate)` runs `say` (also cut at 60 s) and returns mu-law or nil.
 
 `stackchan` only attaches to the running daemon. Its verbs are the actions
 declared in `apps/mac/app.rb` plus the built-ins `connect`, `status`,
-`calibrate`, `remote` and `touch`; `stackchan` with no verb
+`calibrate`, `amp_volume`, `voice_gain`, `remote` and `touch`; `stackchan` with no verb
 lists them, which needs the daemon running:
 
 ```bash
@@ -342,6 +342,8 @@ pc/stackchan-pico/bin/stackchan servo --yaw-left 50 --pitch-up 30 --time 500
 pc/stackchan-pico/bin/stackchan torque on                # off lets you move the head by hand
 pc/stackchan-pico/bin/stackchan say "ぼくスタックチャンだよ"   # speaks + shows subtitle on LCD (first 19 chars)
 pc/stackchan-pico/bin/stackchan chat "おはよう"          # Apple Foundation Model reply + face + subtitle
+pc/stackchan-pico/bin/stackchan amp_volume -6            # robot amp volume in dB (0 to -96); down / up move 3 dB
+pc/stackchan-pico/bin/stackchan voice_gain 0.04          # sample gain for speech synthesized on the Mac (0 to 1)
 pc/stackchan-pico/bin/stackchan touch listen --count 1 --timeout 30   # prints `touch zone=0 (back)` per tap
 pc/stackchan-pico/bin/stackchan calibrate --align-only   # torque off → operator aligns forward → torque on
 ```
@@ -471,11 +473,24 @@ asks `audio_done` every 500 ms until it answers true, for at most
 
 The AW88298 Class-D amplifier requires its boost rail (SY7088, via AW9523) and
 its 1.8 V digital rail (AXP2101 ALDO1) powered at cold-boot. The I2S link uses
-BCLK on GPIO34, WS on GPIO33, and data-out on GPIO13 with no MCLK. Volume is
-controlled by the macOS-side `--gain` parameter (default 0.05). Nothing clips
-digitally at any gain — `say` peaks around 19900 of full scale and neither the
-resample nor the mu-law encode reaches the rails — so audible break-up means the
-speaker is being overdriven, and the fix is amplitude, not the codec.
+BCLK on GPIO34, WS on GPIO33, and data-out on GPIO13 with no MCLK.
+
+Two settings set the loudness:
+
+- **Sample gain**, on the controller: the factor applied to the samples before
+  mu-law encoding. On the Mac it is `voice_gain` (`stackchan voice_gain 0.04`,
+  `say --gain`; the sidecar default is 0.05). On the iPhone it is the
+  `Voice gain` slider (0.07 until changed).
+- **Amp volume**, on the robot: the AW88298 volume register in dB, from 0 (full)
+  to -96, in 0.5 dB steps. `bot.speaker volume_db: -3` in `apps/robot/app.rb`
+  sets it at boot. `stackchan amp_volume -6`, `amp_volume down` and
+  `amp_volume up` (3 dB steps), and the `Amp volume −`/`Amp volume +` buttons on
+  the iPhone and the Apple Watch change it until the next boot.
+
+On the Mac nothing clips digitally at any sample gain up to 1: `say` peaks
+around 19900 of full scale, and neither the resample nor the mu-law encode
+reaches the rails. Audible break-up there means the speaker is being overdriven,
+and the fix is to turn the amp volume down.
 
 ## Hardware
 

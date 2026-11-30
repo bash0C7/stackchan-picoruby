@@ -28,5 +28,7 @@ StackChan.robot do |bot|
 
   bot.every(5000) { |r| r.blink(150) }
 
+  bot.speaker volume_db: -3
+
   bot.release_after 15_000
 end.run

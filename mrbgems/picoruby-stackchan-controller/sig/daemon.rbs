@@ -83,6 +83,10 @@ module StackChan
       def calibrate: (Args args) -> untyped
       def sample_pose: (Integer n) -> Calibration::position
       def audio_bytes: (untyped arg) -> String
+      def first_word: (untyped arg) -> String
+      def amp_level: (String text) -> untyped
+      def gain_value: (String text) -> (Integer | Float)
+      def number: (String text) -> (Integer | Float)
       def hex?: (String s) -> bool
       def with_link: [T] () { () -> T } -> T
       def hold: [T] () { () -> T } -> T

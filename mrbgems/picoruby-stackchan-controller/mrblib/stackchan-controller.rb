@@ -7,7 +7,7 @@ module StackChan
   end
 
   class Controller
-    BUILTINS = [:connect, :status, :calibrate, :speak_audio]
+    BUILTINS = [:connect, :status, :calibrate, :speak_audio, :amp_volume, :voice_gain]
     BUTTONS  = [:connect, :status]
 
     attr_reader :declared, :touch_handlers, :reply_handlers, :periodic

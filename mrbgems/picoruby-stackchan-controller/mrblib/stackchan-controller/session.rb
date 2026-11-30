@@ -6,9 +6,11 @@ module StackChan
       AUDIO_TAIL_MS       = 400
       AUDIO_MARGIN_MS     = 600
       AUDIO_YIELD_MS      = 10
+      AMP_STEP_DB         = 3
+      AMP_MIN_DB          = -96
 
       attr_reader :state
-      attr_accessor :fallback_audio
+      attr_accessor :fallback_audio, :voice_gain
 
       def initialize(central:, engine:, voice: nil, log:)
         @central        = central
@@ -17,7 +19,21 @@ module StackChan
         @log            = log
         @state          = { last_face: nil, last_say: nil, last_heard: nil, last_action: nil }
         @fallback_audio = nil
+        @voice_gain     = nil
         @uploading      = false
+      end
+
+      def amp_volume(level = nil)
+        db = @engine.linked do
+          if level == :down || level == :up
+            now = @central.amp_volume(nil)
+            now.nil? ? nil : @central.amp_volume(step(now, level))
+          else
+            @central.amp_volume(level)
+          end
+        end
+        record(:amp_volume)
+        db
       end
 
       def face(name)
@@ -107,7 +123,7 @@ module StackChan
         v = voice
         @engine.linked do
           @log.call("[checkpoint] synth_start")
-          ulaw = @engine.unlocked { v.synthesize(text, gain, rate) }
+          ulaw = @engine.unlocked { v.synthesize(text, gain || @voice_gain, rate) }
           @log.call("[checkpoint] synth_done bytes=#{ulaw ? ulaw.bytesize : 0}")
           @central.raw_send(Stackchan::AI::FrameText.build(face_index: nil, text: text))
           @log.call("[checkpoint] subtitle_write_done")
@@ -149,6 +165,13 @@ module StackChan
       def voice
         raise ArgumentError, "no voice: say and chat need synthesize and respond" unless @voice
         @voice
+      end
+
+      def step(now, level)
+        target = now + (level == :up ? AMP_STEP_DB : -AMP_STEP_DB)
+        return 0 if target > 0
+        return AMP_MIN_DB if target < AMP_MIN_DB
+        target
       end
 
       def record(action, extras = {})

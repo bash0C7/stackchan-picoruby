@@ -94,10 +94,17 @@ class WatchosAppTest < Picotest::Test
     assert_equal 10_000, WatchosApp.hold_ms
   end
 
+  def test_amp_volume_buttons_step_the_robot_amp_by_3_db
+    assert_equal ok("OK amp_volume=-3"), @daemon.act("amp_volume_down", "")
+    assert_equal(-3, @radio.speaker.volume_db)
+    assert_equal ok("OK amp_volume=0"), @daemon.act("amp_volume_up", "")
+  end
+
   def test_actions_from_the_bridge_list_every_button
     WatchosApp.__send__(:actions, "")
     assert_equal ["connect\tconnect", "status\tstatus", "face\t顔をかえる", "led_show\tLEDを光らせる",
-                  "head_sweep\tぐるっと", "auto_start\t自動スタート", "auto_step\t自動ステップ",
+                  "head_sweep\tぐるっと", "amp_volume_down\tアンプ音量−", "amp_volume_up\tアンプ音量＋",
+                  "auto_start\t自動スタート", "auto_step\t自動ステップ",
                   "auto_stop\t自動ストップ"], @lines
   end
 

@@ -27,6 +27,7 @@ struct ContentView: View {
     @State private var speech: Task<Void, Never>?
     @State private var inFlight: Set<String> = []
     @State private var talking = 0
+    @AppStorage(SpeechSynth.gainKey) private var voiceGain = SpeechSynth.defaultGain
 
     private var running: Bool { mode != nil }
 
@@ -48,6 +49,11 @@ struct ContentView: View {
                             Button("Speak") { speak() }
                                 .buttonStyle(.glass)
                                 .disabled(speaking || talking > 0 || !inFlight.isEmpty || running || text.isEmpty)
+                            HStack {
+                                Text("Voice gain \(voiceGain, specifier: "%.3f")")
+                                    .font(.caption)
+                                Slider(value: $voiceGain, in: 0...1, step: 0.005)
+                            }
                         }
                     }
 

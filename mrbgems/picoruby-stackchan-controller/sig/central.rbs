@@ -20,6 +20,7 @@ module StackChan
         def audio_chunk: (String? bytes) -> untyped
         def audio_play: () -> untyped
         def audio_done: () -> bool
+        def amp_volume: (untyped db) -> untyped
       end
 
       CONNECT_TIMEOUT_MS: Integer
@@ -66,6 +67,7 @@ module StackChan
       def audio_play: () -> untyped
       def audio_done?: () -> bool
       def audio_done_timeout_ms: (Integer n) -> Integer
+      def amp_volume: (untyped db) -> untyped
       def drain: () -> void
       def remote: () -> _Front
       def call_front: (Symbol msg, Array[untyped] args) -> untyped

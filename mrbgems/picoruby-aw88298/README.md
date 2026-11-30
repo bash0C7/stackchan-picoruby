@@ -9,9 +9,15 @@ tasks keep running while a clip plays. It ends with 200 ms of silence.
 ## Usage
 
 ```ruby
-amp = AW88298.new(i2c: i2c, i2s: I2S.new(sample_rate: 8000), rate: 8000)
+amp = AW88298.new(i2c: i2c, i2s: I2S.new(sample_rate: 8000), rate: 8000, volume_db: -3)
 amp.init_amp(8000)
 Task.new { amp.play_ulaw(ulaw_bytes) }
+amp.volume_db = -6
 ```
+
+`volume_db` is the amplifier volume in dB, from 0 (full, the default) to -96.
+The register takes 0.5 dB steps; a value between steps goes to the louder one.
+Setting it writes the register at once, also while a clip plays. A value outside
+the range raises `ArgumentError`.
 
 `play_ulaw` takes G.711 mu-law bytes and writes signed 16-bit PCM to the I2S.

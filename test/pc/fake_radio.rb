@@ -138,10 +138,12 @@ class FakeRobotSpeaker
   end
 
   attr_reader :played
+  attr_accessor :volume_db
 
   def initialize
     @played = []
     @i2s = I2sSink.new
+    @volume_db = 0
   end
 
   def i2s

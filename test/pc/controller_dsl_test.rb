@@ -49,6 +49,19 @@ class ControllerDslTest < Picotest::Test
     end
   end
 
+  class GainVoice < StubVoice
+    attr_reader :gains
+
+    def initialize
+      @gains = []
+    end
+
+    def synthesize(_text, gain = nil, _rate = nil)
+      @gains << gain
+      "\x7f\x7f"
+    end
+  end
+
   def wire(controller, radio: nil, voice: StubVoice.new)
     FakeClock.reset(0)
     @radio = radio || FakeRobotRadio.new
@@ -446,6 +459,48 @@ class ControllerDslTest < Picotest::Test
     settle
     @app.results("")
     assert_equal ["=2", "OK face=joy", "=1", "hello"], @lines
+  end
+
+  def test_amp_volume_sets_the_robot_amp_in_db
+    assert_equal "OK amp_volume=-6", @app.act(:amp_volume, ["-6"])[:out]
+    assert_equal(-6, @radio.speaker.volume_db)
+    assert_equal "OK amp_volume=-6", @app.act(:amp_volume, [])[:out]
+  end
+
+  def test_amp_volume_from_the_bridge_takes_a_string
+    assert_equal "OK amp_volume=-4.5", @app.__send__(:amp_volume, "-4.5")[:out]
+  end
+
+  def test_amp_volume_down_and_up_move_3_db_and_stop_at_the_ends
+    @app.act(:amp_volume, ["-1"])
+    assert_equal "OK amp_volume=-4", @app.act(:amp_volume, ["down"])[:out]
+    assert_equal "OK amp_volume=-1", @app.act(:amp_volume, ["up"])[:out]
+    assert_equal "OK amp_volume=0", @app.act(:amp_volume, ["up"])[:out]
+    @app.act(:amp_volume, ["-95"])
+    assert_equal "OK amp_volume=-96", @app.act(:amp_volume, ["down"])[:out]
+  end
+
+  def test_amp_volume_that_is_not_a_number_or_a_direction_is_an_error
+    assert_equal :error, @app.act(:amp_volume, ["loud"])[:status]
+  end
+
+  def test_voice_gain_is_the_sample_gain_say_synthesizes_with
+    voice = GainVoice.new
+    @app = wire(StackChan.controller { |c| c.action(:say) { |s, a| s.say(a.text) } }, voice: voice)
+    @app.act(:say, ["a"])
+    assert_equal "OK voice_gain=0.04", @app.act(:voice_gain, ["0.04"])[:out]
+    @app.act(:say, ["b"])
+    assert_equal [nil, 0.04], voice.gains
+    assert_equal "OK voice_gain=0.04", @app.act(:voice_gain, [])[:out]
+  end
+
+  def test_voice_gain_without_a_value_set_is_the_voice_default
+    assert_equal "OK voice_gain=default", @app.act(:voice_gain, [])[:out]
+  end
+
+  def test_voice_gain_outside_0_to_1_is_an_error
+    assert_equal :error, @app.act(:voice_gain, ["1.5"])[:status]
+    assert_equal :error, @app.act(:voice_gain, ["x"])[:status]
   end
 
   def test_status_does_not_touch_the_link

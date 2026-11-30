@@ -57,6 +57,8 @@ module StackChan
     def status: (?untyped arg) -> Daemon::act_result
     def calibrate: (?untyped arg) -> Daemon::act_result
     def speak_audio: (?untyped arg) -> Daemon::act_result
+    def amp_volume: (?untyped arg) -> Daemon::act_result
+    def voice_gain: (?untyped arg) -> Daemon::act_result
 
     private
 

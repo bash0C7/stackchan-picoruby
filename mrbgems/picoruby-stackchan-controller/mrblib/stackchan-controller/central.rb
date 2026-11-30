@@ -104,6 +104,11 @@ module StackChan
         remote_call { remote.audio_play }
       end
 
+      def amp_volume(db)
+        raise ConnectionError, "not connected" unless @connected
+        remote_call { remote.amp_volume(db) }
+      end
+
       def audio_done?
         raise ConnectionError, "not connected" unless @connected
         remote_call { remote.audio_done }

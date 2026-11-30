@@ -288,6 +288,21 @@ class RobotDslTest < Picotest::Test
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.release_after nil } }
   end
 
+  def test_speaker_volume_db_is_stored_on_the_robot
+    robot = StackChan.robot { |bot| base_faces(bot); bot.speaker volume_db: -3 }
+    assert_equal(-3, robot.speaker_volume_db)
+  end
+
+  def test_without_speaker_the_amp_keeps_its_boot_volume
+    assert_nil StackChan.robot { |bot| base_faces(bot) }.speaker_volume_db
+  end
+
+  def test_speaker_volume_db_outside_0_to_minus_96_raises
+    assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.speaker volume_db: 1 } }
+    assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.speaker volume_db: -97 } }
+    assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.speaker volume_db: "-3" } }
+  end
+
   def test_each_handler_kind_without_a_block_raises
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_boot } }
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_touch(:back) } }
