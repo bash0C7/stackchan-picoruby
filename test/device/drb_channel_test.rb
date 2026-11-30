@@ -136,7 +136,7 @@ class DrbChannelTest < Picotest::Test
   def test_exposed_is_the_built_ins_then_the_remote_handler_names
     assert_equal [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
                   :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
-                  :servo_health, :amp_volume, :wave], @front.exposed
+                  :servo_health, :amp_volume, :memory, :wave], @front.exposed
   end
 
   def test_a_remote_handler_can_yield_to_the_scheduler_when_called_through_the_responder
@@ -182,6 +182,15 @@ class DrbChannelTest < Picotest::Test
 
   def test_stack_free_returns_the_same_lines_type_as_the_other_built_ins
     assert_equal StackChan::Robot::Remote::Lines, @front.stack_free.class
+  end
+
+  def test_memory_answers_the_heap_statistics_in_one_line
+    subscribe
+    lines = @remote.memory
+    assert_equal 1, lines.size
+    assert_true lines[0].start_with?("<memory:")
+    assert_true lines[0].end_with?(">\n")
+    assert_equal StackChan::Robot::Remote::Lines, @front.memory.class
   end
 
   def test_servo_health_reports_each_axis_error_and_status

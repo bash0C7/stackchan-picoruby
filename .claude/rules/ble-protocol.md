@@ -16,7 +16,7 @@ paths:
 - `mrbgems/picoruby-drb-ble`がDRbのTCP streamをそのまま180B chunkで流す。4096B超のrequestは捨てる（`DRbBle::Responder::MAX_REQUEST`）。
 - frontは`StackChan::Robot::Remote`:
   - `Dispatcher#handle_to`経由: `command` / `servo` / `led` / `face` / `text` / `torque` / `read_pos` / `selftest`（行Arrayを返し、1行目が`.\n`か`?\n`、2行目がdetail）。
-  - `Dispatcher`非経由: `touches`（溜まった頭タッチzone Array、上限16、返して空にする）、`stack_free`、`servo_health`、`amp_volume`（AW88298の音量をdBで書いて今の値を返す、引数なしは読むだけ）、`audio_begin`/`audio_chunk`/`audio_play`/`audio_done`、`bot.remote`のhandler。
+  - `Dispatcher`非経由: `touches`（溜まった頭タッチzone Array、上限16、返して空にする）、`stack_free`、`memory`（mruby heapの`PicoRubyVM.memory_statistics`を`<memory:total:N,used:N,free:N,max_free:N,frag:N,…>`の1行で返す）、`servo_health`、`amp_volume`（AW88298の音量をdBで書いて今の値を返す、引数なしは読むだけ）、`audio_begin`/`audio_chunk`/`audio_play`/`audio_done`、`bot.remote`のhandler。
 - controllerのreply待ちは3s。超過で`TimeoutError`、1行目が`?\n`かrobot側例外で`DeviceError`（`Central#remote_call`）。
 
 ## Frame語彙・姿勢・音声・CLI

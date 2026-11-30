@@ -3,7 +3,7 @@ module StackChan
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
                    :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
-                   :servo_health, :amp_volume]
+                   :servo_health, :amp_volume, :memory]
 
       TOUCH_QUEUE_CAP = 16
 
@@ -67,6 +67,20 @@ module StackChan
         free = Machine.respond_to?(:stack_high_water_mark) ? Machine.stack_high_water_mark : "unknown"
         lines = Lines.new
         lines.write("<stack_free:#{free}>\n")
+        lines
+      end
+
+      def memory
+        stats = Object.const_defined?(:PicoRubyVM) ? PicoRubyVM.memory_statistics : {}
+        keys = stats.keys
+        pairs = []
+        i = 0
+        while i < keys.size
+          pairs << "#{keys[i]}:#{stats[keys[i]]}"
+          i += 1
+        end
+        lines = Lines.new
+        lines.write("<memory:#{pairs.join(',')}>\n")
         lines
       end
 
