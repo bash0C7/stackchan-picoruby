@@ -71,10 +71,18 @@ module StackChan
         lines
       end
 
-      def memory
+      def memory(gc = nil)
+        GC.start if gc
         stats = Object.const_defined?(:PicoRubyVM) ? PicoRubyVM.memory_statistics : {}
         keys = stats.keys
         pairs = []
+        counts = ObjectSpace.count_objects
+        names = [:TOTAL, :FREE, :T_STRING, :T_ARRAY, :T_HASH, :T_OBJECT, :T_DATA, :T_PROC, :T_ENV]
+        n = 0
+        while n < names.size
+          pairs << "#{names[n]}:#{counts[names[n]]}" if counts.key?(names[n])
+          n += 1
+        end
         i = 0
         while i < keys.size
           pairs << "#{keys[i]}:#{stats[keys[i]]}"
