@@ -267,8 +267,11 @@ step's output names the matched expression with its mouth, brow and turn
 numbers (`auto expression=smile open:10 smile:6 brow:10 turn:-20`). While React
 runs, the app shows the camera with a box on each face and each recognized
 line, next to the output. The iPhone app also has a
-`Chat` button: it sends the text field to the model and shows the reply on the
-robot without speaking it.
+`Chat` button: it sends the text field to the model and the robot shows and
+speaks the reply. A button does not wait for the one before it: while the model thinks
+about a chat, the face, LED and head buttons still move the robot. A pressed
+button stays greyed until its action is done and its reply has been spoken,
+and Speak stays greyed while any action or speech is under way.
 
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.
@@ -459,8 +462,10 @@ and sends it to the robot as dRuby calls over BLE.
 
 The PC side calls `audio_begin(N)` (N = mu-law byte count), sends the bytes with
 `audio_chunk` in 2048-byte calls, and calls `audio_play`, which reserves the
-playback and returns. The robot plays the buffer after it has written the
-reply, on its next link-loop tick. The PC waits `N / 8` ms plus 1 s, then
+playback and returns. On its next link-loop tick the robot starts a task that
+plays the buffer, and the link loop keeps answering dRuby calls and moving the
+head while it plays. A clip that arrives during playback plays after the
+current one; only the newest waiting clip is kept. The PC waits `N / 8` ms plus 1 s, then
 asks `audio_done` every 500 ms until it answers true, for at most
 `3300 + N × 6 / 5` ms clamped to 30-180 s.
 

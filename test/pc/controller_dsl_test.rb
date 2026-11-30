@@ -34,7 +34,22 @@ class ControllerDslTest < Picotest::Test
     end
   end
 
-  def wire(controller, radio: nil)
+  class GateVoice < StubVoice
+    def initialize
+      @gate = Task::Queue.new
+    end
+
+    def open
+      @gate.push(true)
+    end
+
+    def respond(_text, _state)
+      @gate.pop
+      "hello"
+    end
+  end
+
+  def wire(controller, radio: nil, voice: StubVoice.new)
     FakeClock.reset(0)
     @radio = radio || FakeRobotRadio.new
     @central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: @radio, log_fn: ->(_line) {})
@@ -42,7 +57,7 @@ class ControllerDslTest < Picotest::Test
     @lines = []
     logs = @logs
     lines = @lines
-    @daemon = controller.wire(central: @central, voice: StubVoice.new, clock: -> { FakeClock.now },
+    @daemon = controller.wire(central: @central, voice: voice, clock: -> { FakeClock.now },
                               log: ->(line) { logs << line }, out: ->(line) { lines << line })
     controller
   end
@@ -281,6 +296,156 @@ class ControllerDslTest < Picotest::Test
   def test_speak_audio_takes_raw_bytes
     assert_equal :ok, @app.act(:speak_audio, ["\x01 \xff"])[:status]
     assert_equal [[0x01, 0x20, 0xff]], @radio.speaker.played.map(&:bytes)
+  end
+
+  def settle
+    i = 0
+    while i < 200
+      Task.pass
+      i += 1
+    end
+  end
+
+  def test_a_session_call_from_a_task_connects_and_takes_the_link_like_an_action
+    session = @daemon.session
+    task = Task.new { session.face(:joy) }
+    settle
+    assert_equal :DORMANT, task.status
+    assert_nil task.value
+    assert_equal ["<F:2>\n"], @radio.rx_frames
+  end
+
+  class OrderRadio < FakeRobotRadio
+    attr_reader :order
+
+    def initialize
+      super
+      @order = []
+    end
+
+    def write_value_of_characteristic_without_response(conn_handle, handle, value)
+      frames = rx_frames.size
+      @order << :begin if value.include?("audio_begin")
+      @order << :chunk if value.include?("audio_chunk")
+      @order << :play if value.include?("audio_play")
+      ok = super
+      @order << :command if rx_frames.size > frames
+      ok
+    end
+  end
+
+  class DropOnChunkRadio < OrderRadio
+    def before_drx_write(value)
+      return :continue if @dropped_once || !value.include?("audio_chunk")
+      @dropped_once = true
+      drop_link(event: true)
+      :drop
+    end
+  end
+
+  def clip_hex(byte, chunks)
+    byte * (StackChan::Controller::Session::AUDIO_CHUNK * chunks)
+  end
+
+  def wait_audio
+    i = 0
+    while i < 40
+      settle
+      sleep_ms 500
+      i += 1
+    end
+  end
+
+  def test_speak_audio_from_later_answers_after_the_clip_has_played
+    @app.later("1 speak_audio 7f7f")
+    wait_audio
+    @app.results("")
+    assert_equal ["=1", "OK speak_audio bytes=2"], @lines
+    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
+  end
+
+  def test_play_audio_is_not_an_action
+    @app.later("2 play_audio 7f7f")
+    settle
+    @app.results("")
+    assert_equal ["=2", "error: unknown action: play_audio"], @lines
+  end
+
+  def test_a_command_from_another_task_goes_between_audio_chunks
+    @app = wire(app, radio: OrderRadio.new)
+    @app.__send__(:connect, "")
+    session = @daemon.session
+    @app.later("1 speak_audio #{clip_hex('7f', 3)}")
+    Task.new { session.face(:joy) }
+    settle
+    order = @radio.order
+    assert_true order.index(:begin) < order.index(:command)
+    assert_true order.index(:command) < order.index(:play)
+  end
+
+  def test_two_clips_sent_at_once_do_not_mix_their_chunks
+    @app = wire(app, radio: OrderRadio.new)
+    @app.__send__(:connect, "")
+    @app.later("1 speak_audio #{clip_hex('7f', 2)}")
+    @app.later("2 speak_audio #{clip_hex('01', 2)}")
+    wait_audio
+    assert_equal [:begin, :chunk, :chunk, :play, :begin, :chunk, :chunk, :play], @radio.order.select { |o| o != :command }
+    assert_equal [0x7f, 0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
+  end
+
+  def test_a_clip_whose_link_drops_while_it_is_sent_does_not_hold_back_the_next_clip
+    @app = wire(app, radio: DropOnChunkRadio.new)
+    @app.__send__(:connect, "")
+    @app.later("1 speak_audio #{clip_hex('7f', 2)}")
+    wait_audio
+    @app.later("2 speak_audio #{clip_hex('01', 2)}")
+    wait_audio
+    assert_equal [0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
+  end
+
+  def test_later_prints_nothing_and_results_prints_the_finished_action_once
+    @app.later("7 face joy")
+    assert_equal [], @lines
+    settle
+    @app.results("")
+    assert_equal ["=7", "OK face=joy"], @lines
+    @app.results("")
+    assert_equal ["=7", "OK face=joy"], @lines
+  end
+
+  def test_later_passes_the_rest_of_the_line_as_the_argument
+    @app.later("8 parse hello  world")
+    settle
+    @app.results("")
+    assert_equal ["=8", "\"hello\"", "false", "hello  world"], @lines
+    @app.later("9 status")
+    settle
+    @app.results("")
+    assert_equal "=9", @lines[4]
+    assert_true @lines[5].start_with?("link=")
+  end
+
+  def test_later_prints_busy_and_error_lines_of_the_action
+    @radio.advertising = false
+    @app.later("3 face joy")
+    @app.later("4 nothing")
+    settle
+    @app.results("")
+    assert_equal ["=3", "busy: #{StackChan::Controller::Link::BUSY_MESSAGE}", "=4", "error: unknown action: nothing"], @lines
+  end
+
+  def test_an_action_from_later_finishes_while_a_chat_from_later_thinks
+    voice = GateVoice.new
+    @app = wire(app, voice: voice)
+    @app.later("1 chatty hi")
+    @app.later("2 face joy")
+    settle
+    @app.results("")
+    assert_equal ["=2", "OK face=joy"], @lines
+    voice.open
+    settle
+    @app.results("")
+    assert_equal ["=2", "OK face=joy", "=1", "hello"], @lines
   end
 
   def test_status_does_not_touch_the_link

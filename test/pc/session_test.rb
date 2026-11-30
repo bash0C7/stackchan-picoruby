@@ -247,6 +247,18 @@ class SessionTest < Picotest::Test
     assert_true @logs.any? { |l| l.start_with?("every StackChan::Controller::LinkChanged") }
   end
 
+  def test_a_chat_whose_link_goes_busy_while_the_voice_thinks_is_an_error_and_stays_busy
+    face("neutral")
+    @voice.during_respond = lambda do
+      @radio.drop_link(event: true)
+      @radio.advertising = false
+      face("joy")
+    end
+    assert_equal({ status: :error, out: nil, message: "link changed while the token was handed back" }, chat("hi", speak: false))
+    assert_equal :busy, @link.state
+    assert_equal 1, token.size
+  end
+
   def test_a_chat_whose_link_is_lost_while_the_voice_thinks_is_an_error_and_stays_released
     face("neutral")
     @voice.during_respond = lambda do

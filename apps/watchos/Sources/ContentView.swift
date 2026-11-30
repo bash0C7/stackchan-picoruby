@@ -86,7 +86,7 @@ struct ContentView: View {
         }
         VMExecutor.shared.start(bootSource: src) { result in
             self.status = result
-            VMExecutor.shared.call("actions", "list") { listing in
+            VMExecutor.shared.callNow("actions", "list") { listing in
                 self.actions = AppAction.parse(listing)
             }
             if let batch = UserDefaults.standard.string(forKey: "StackchanBatch") {
@@ -110,11 +110,9 @@ struct ContentView: View {
     }
 
     private func send(_ name: String) {
-        busy = true
         status = "\(name)…"
         VMExecutor.shared.call(name, "") { result in
             self.status = self.lastLine(result)
-            self.busy = false
         }
     }
     private func callVM(_ name: String) async -> String {

@@ -113,6 +113,7 @@ end
 
 def sleep_ms(ms)
   FakeClock.sleep(ms)
+  Task.pass
 end
 
 module DRb

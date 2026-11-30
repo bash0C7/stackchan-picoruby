@@ -28,6 +28,7 @@ module StackChan
       @voice          = nil
       @daemon         = nil
       @out            = ->(line) { puts line }
+      @finished       = []
       BUILTINS.each { |name| define_action(name) }
     end
 
@@ -65,6 +66,29 @@ module StackChan
       wired.tick
     end
 
+    def later(arg = nil)
+      line = arg.to_s
+      cut = line.index(" ") || line.size
+      id = line[0, cut]
+      rest = line[cut + 1, line.size] || ""
+      cut = rest.index(" ") || rest.size
+      name = rest[0, cut]
+      text = rest[cut + 1, rest.size] || ""
+      work = -> { finish(id, name, text) }
+      Task.new(name: "later") { work.call }
+      nil
+    end
+
+    def results(_arg = nil)
+      done = @finished
+      @finished = []
+      done.each do |id, lines|
+        @out.call("=#{id}")
+        lines.each { |line| @out.call(line) }
+      end
+      nil
+    end
+
     def define_action(name)
       singleton_class_of.define_method(name) { |arg = nil| run_action(name, arg) }
     end
@@ -77,14 +101,23 @@ module StackChan
       end
     end
 
-    def run_action(name, arg)
+    def run_action(name, arg, out = @out)
       result = act(name, arg)
       case result[:status]
-      when :ok      then print_out(result[:out])
-      when :busy    then @out.call("busy: #{result[:message]}")
-      else               @out.call("error: #{result[:message]}")
+      when :ok      then print_out(result[:out], out)
+      when :busy    then out.call("busy: #{result[:message]}")
+      else               out.call("error: #{result[:message]}")
       end
       result
+    end
+
+    def finish(id, name, text)
+      lines = []
+      begin
+        run_action(name, text, ->(line) { lines << line })
+      ensure
+        @finished << [id, lines]
+      end
     end
 
     def wired
@@ -93,13 +126,13 @@ module StackChan
       wire(central: Central.new(log_fn: log), log: log)
     end
 
-    def print_out(value)
+    def print_out(value, out)
       if value.is_a?(Array)
-        value.each { |line| @out.call(line.to_s.chomp) }
+        value.each { |line| out.call(line.to_s.chomp) }
       elsif value.is_a?(Hash)
-        @out.call(value.map { |k, v| "#{k}=#{v}" }.join(" "))
+        out.call(value.map { |k, v| "#{k}=#{v}" }.join(" "))
       elsif !value.nil?
-        @out.call(value.to_s)
+        out.call(value.to_s)
       end
     end
     BUILTINS.each do |name|

@@ -79,12 +79,22 @@ class IosAppTest < Picotest::Test
     end
   end
 
-  def auto_steps(n)
+  def settle
+    i = 0
+    while i < 200
+      Task.pass
+      i += 1
+    end
+  end
+
+  def auto_steps(n, name = "auto_step")
     results = []
     n.times do
+      settle
       FakeClock.sleep(4_000)
-      results << @daemon.act("auto_step", "")[:out]
+      results << @daemon.act(name, "")[:out]
     end
+    settle
     results
   end
 
@@ -130,13 +140,13 @@ class IosAppTest < Picotest::Test
     assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], @lines
   end
 
-  def test_every_fifth_auto_step_asks_the_model_and_answers_a_speak_line
+  def test_the_fifth_auto_step_asks_the_model_and_a_later_step_answers_a_speak_line
     @daemon.act("auto_start", "")
     FoundationModel::Session.choice = { "say" => "こんにちは！", "face" => "joy" }
-    results = auto_steps(5)
-    assert_equal ["auto chat=来てくれた人にあいさつして", "auto ai face=joy"], results[4][0, 2]
-    assert_equal "speak=こんにちは！", results[4][-1]
-    assert_equal [["今の状況:\n- 今の表情: neutral\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
+    results = auto_steps(6)
+    assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
+    assert_equal ["auto ai face=joy", "speak=こんにちは！"], results[5][0, 2]
+    assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
     shown = @radio.rx_frames.index("<F:1,text:こんにちは！>\n")
     assert_equal "<F:2>\n", @radio.rx_frames[shown + 1]
     assert_equal [], @radio.speaker.played
@@ -147,7 +157,7 @@ class IosAppTest < Picotest::Test
     @radio.touch(1)
     tick_for(2_000)
     auto_steps(5)
-    assert_equal [["今の状況:\n- 今の表情: neutral\n\n問いかけ: 頭をなでられたよ", 10_000]], FoundationModel::Session.prompts
+    assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 頭をなでられたよ", 10_000]], FoundationModel::Session.prompts
   end
 
   def test_an_auto_step_without_a_reply_prints_no_speak_line
@@ -156,11 +166,12 @@ class IosAppTest < Picotest::Test
     saved = $stderr
     $stderr = Capture.new
     begin
-      results = auto_steps(5)
+      results = auto_steps(6)
     ensure
       $stderr = saved
     end
-    assert_equal ["auto chat=来てくれた人にあいさつして"], results[4]
+    assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
+    assert_equal false, results[5].any? { |l| l.start_with?("speak=") || l.start_with?("auto ai face=") }
   end
 
   def test_react_start_and_stop_drive_the_front_camera
@@ -173,17 +184,17 @@ class IosAppTest < Picotest::Test
     FoundationModel::Session.choice = { "say" => "いらっしゃい！", "face" => "smile" }
     @daemon.act("react_start", "")
     Vision::Camera.faces = [{ x: 0.4, y: 0.4, width: 0.2, height: 0.2 }]
-    result = @daemon.act("react_step", "")[:out]
-    assert_equal ["auto expression=neutral open:0 smile:0 brow:0 turn:0",
-                  "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}", "auto ai face=smile",
-                  "speak=いらっしゃい！"], result
+    asked, answered = auto_steps(2, "react_step")
+    seen = "auto expression=neutral open:0 smile:0 brow:0 turn:0"
+    assert_equal [seen, "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}"], asked[0, 2]
+    assert_equal [seen, "auto ai face=smile", "speak=いらっしゃい！"], answered
   end
 
   def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt
     FoundationModel::Session.reply = "RubyKaigi"
     @daemon.act("react_start", "")
     Vision::Camera.text = "RubvKaigi"
-    @daemon.act("react_step", "")
+    auto_steps(2, "react_step")
     assert_equal ["RubvKaigi", 4_000], FoundationModel::Session.prompts[0]
     assert_equal StackChan::Controller::Mind::CORRECT_INSTRUCTIONS, FoundationModel::Session.instructions[0]
     question = FoundationModel::Session.prompts[1][0].split("問いかけ: ")[-1]

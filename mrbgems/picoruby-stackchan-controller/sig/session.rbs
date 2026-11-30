@@ -14,6 +14,7 @@ module StackChan
       end
 
       interface _Engine
+        def linked: [T] () { () -> T } -> T
         def unlocked: [T] () { () -> T } -> T
         def reply_handlers: () -> Array[^(Session, String) -> void]
       end

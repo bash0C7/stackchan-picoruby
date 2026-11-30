@@ -6,6 +6,9 @@ final class VMExecutor {
     private let queue = DispatchQueue(label: "com.bash0c7.stackchan.vm")
     private var vm: UnsafeMutableRawPointer?
     private var timer: DispatchSourceTimer?
+    private var pump: DispatchSourceTimer?
+    private var pending: [Int: (method: String, arg: String, onResult: (String) -> Void)] = [:]
+    private var nextId = 1
 
     private init() {}
 
@@ -39,10 +42,43 @@ final class VMExecutor {
                 DispatchQueue.main.async { onResult("(VM not ready)") }
                 return
             }
-            let result = self.invoke(vm, method, arg)
+            let id = self.nextId
+            self.nextId += 1
+            self.pending[id] = (method, arg, onResult)
+            let out = self.invoke(vm, "later", "\(id) \(method) \(arg)")
+            if !out.isEmpty { NSLog("[Stackchan] later ->\n%@", out) }
+        }
+    }
+
+    func callNow(_ method: String, _ arg: String, onResult: @escaping (String) -> Void) {
+        queue.async {
+            let result = self.vm.map { self.invoke($0, method, arg) } ?? "(VM not ready)"
             NSLog("[Stackchan] %@(%@) ->\n%@", method, arg, result)
             DispatchQueue.main.async { onResult(result) }
         }
+    }
+
+    private func collect(_ vm: UnsafeMutableRawPointer) {
+        let out = invoke(vm, "results", "")
+        if out.isEmpty { return }
+        var id: Int?
+        var lines: [String] = []
+        func finish() {
+            guard let id, let entry = pending.removeValue(forKey: id) else { return }
+            let result = lines.joined(separator: "\n")
+            NSLog("[Stackchan] %@(%@) ->\n%@", entry.method, entry.arg, result)
+            DispatchQueue.main.async { entry.onResult(result) }
+        }
+        for line in out.split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.hasPrefix("="), let n = Int(line.dropFirst()) {
+                finish()
+                id = n
+                lines = []
+            } else {
+                lines.append(String(line))
+            }
+        }
+        finish()
     }
 
     func runBatch(_ spec: String) {
@@ -83,5 +119,14 @@ final class VMExecutor {
         }
         t.resume()
         self.timer = t
+        let p = DispatchSource.makeTimerSource(queue: queue)
+        p.schedule(deadline: .now(), repeating: .milliseconds(10))
+        p.setEventHandler { [weak self] in
+            guard let self = self, let vm = self.vm else { return }
+            vm_pump(vm)
+            if !self.pending.isEmpty { self.collect(vm) }
+        }
+        p.resume()
+        self.pump = p
     }
 }

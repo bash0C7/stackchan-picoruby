@@ -38,25 +38,69 @@ class AW88298Test < Picotest::Test
     s.unpack("H*")[0]
   end
 
-  def test_play_ulaw_writes_every_chunk_decoded_in_order
-    c = clip(AW88298::CHUNK * 2 + 10)
-    spk = AW88298.new(i2c: FakeI2C.new, i2s: I2S.new(sample_rate: 8000))
-    Multicore.log.clear
-    spk.play_ulaw(c)
-    assert_equal hex(StackchanAot.ulaw_decode(c)), hex(spk.i2s.written)
-    assert_equal [AW88298::CHUNK, AW88298::CHUNK, 10], Multicore.log.map { |e| e[2] }
-  end
+  class PacedClock
+    attr_reader :now, :naps
 
-  class OrderI2S
-    def write(pcm)
-      Multicore.log << [:write, pcm.bytesize]
+    def initialize
+      @now = 0
+      @naps = []
+    end
+
+    def nap(ms)
+      @naps << ms
+      @now += ms
     end
   end
 
-  def test_the_next_chunk_is_spawned_before_the_previous_one_is_written
+  class DmaI2S
+    attr_reader :written, :most_queued
+
+    def initialize(clock, rate)
+      @clock = clock
+      @rate = rate
+      @written = []
+      @until = 0
+      @most_queued = 0
+    end
+
+    def write(pcm)
+      now = @clock.now
+      @until = (@until > now ? @until : now) + pcm.bytesize / 2 * 1000 / @rate
+      queued = @until - now
+      @most_queued = queued if queued > @most_queued
+      @written << pcm
+      pcm.bytesize
+    end
+  end
+
+  def paced(rate = 8000)
+    clock = PacedClock.new
+    i2s = DmaI2S.new(clock, rate)
+    spk = AW88298.new(i2c: FakeI2C.new, i2s: i2s, rate: rate, clock: -> { clock.now }, nap: ->(ms) { clock.nap(ms) })
+    [spk, i2s, clock]
+  end
+
+  def test_play_ulaw_writes_the_decoded_clip_then_the_silence_tail
+    spk, i2s, _clock = paced
+    c = clip(1000)
     Multicore.log.clear
-    AW88298.new(i2c: FakeI2C.new, i2s: OrderI2S.new).play_ulaw(clip(AW88298::CHUNK + 1))
-    assert_equal [[:spawn, :ulaw_decode, AW88298::CHUNK], [:spawn, :ulaw_decode, 1],
-                  [:write, AW88298::CHUNK * 2], [:write, 2]], Multicore.log
+    spk.play_ulaw(c)
+    assert_equal hex(StackchanAot.ulaw_decode(c) + "\0" * 3200), hex(i2s.written.join)
+    assert_equal [320, 320, 320, 40], Multicore.log.map { |e| e[2] }
+  end
+
+  def test_play_ulaw_never_queues_more_than_the_dma_holds_and_naps_meanwhile
+    spk, i2s, clock = paced
+    spk.play_ulaw(clip(8000))
+    assert_true i2s.most_queued <= 180
+    assert_true clock.naps.size > 0
+    assert_true i2s.written.all? { |pcm| pcm.bytesize <= 640 }
+  end
+
+  def test_play_ulaw_takes_about_as_long_as_the_clip_lasts
+    spk, _i2s, clock = paced
+    spk.play_ulaw(clip(8000))
+    assert_true clock.now >= 1000
+    assert_true clock.now <= 1200
   end
 end

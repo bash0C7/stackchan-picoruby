@@ -24,6 +24,9 @@ struct ContentView: View {
     @State private var actions: [AppAction] = []
     @State private var mode: String?
     @State private var modeTask: Task<Void, Never>?
+    @State private var speech: Task<Void, Never>?
+    @State private var inFlight: Set<String> = []
+    @State private var talking = 0
 
     private var running: Bool { mode != nil }
 
@@ -44,7 +47,7 @@ struct ContentView: View {
                                 .textFieldStyle(.roundedBorder)
                             Button("Speak") { speak() }
                                 .buttonStyle(.glass)
-                                .disabled(speaking || running || text.isEmpty)
+                                .disabled(speaking || talking > 0 || !inFlight.isEmpty || running || text.isEmpty)
                         }
                     }
 
@@ -53,7 +56,7 @@ struct ContentView: View {
                             ForEach(actions) { action in
                                 Button(action.label) { send(action.name, text) }
                                     .buttonStyle(.glass)
-                                    .disabled(running)
+                                    .disabled(running || inFlight.contains(action.name))
                             }
                         }
                     }
@@ -118,7 +121,7 @@ struct ContentView: View {
         VMExecutor.shared.start(bootSource: src) { result in
             DispatchQueue.main.async {
                 self.output = result
-                VMExecutor.shared.call("actions", "list") { listing in
+                VMExecutor.shared.callNow("actions", "list") { listing in
                     self.actions = AppAction.parse(listing)
                 }
                 if let batch = UserDefaults.standard.string(forKey: "StackchanBatch") {
@@ -154,10 +157,29 @@ struct ContentView: View {
     }
 
     private func send(_ method: String, _ arg: String) {
+        inFlight.insert(method)
         VMExecutor.shared.call(method, arg) { result in
             self.output = result.isEmpty ? "(no output)" : result
-            Task { await self.speakLines(result) }
+            let job = self.queueSpeech(result)
+            Task {
+                await job?.value
+                _ = self.inFlight.remove(method)
+            }
         }
+    }
+
+    @discardableResult
+    private func queueSpeech(_ result: String) -> Task<Void, Never>? {
+        guard result.split(separator: "\n").contains(where: { $0.hasPrefix("speak=") }) else { return nil }
+        let previous = speech
+        talking += 1
+        let job = Task {
+            await previous?.value
+            await speakLines(result)
+            talking -= 1
+        }
+        speech = job
+        return job
     }
 
     private func callVM(_ method: String, _ arg: String) async -> String {
@@ -200,7 +222,7 @@ struct ContentView: View {
         while !Task.isCancelled {
             let result = await callVM("\(name)_step", "")
             output = result.isEmpty ? "(no output)" : result
-            await speakLines(result)
+            queueSpeech(result)
             let failed = result.split(separator: "\n").contains { $0.hasPrefix("busy:") || $0.hasPrefix("error:") }
             try? await Task.sleep(for: .seconds(failed ? 3 : 1.5))
         }

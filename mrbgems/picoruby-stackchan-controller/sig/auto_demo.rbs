@@ -54,6 +54,11 @@ module StackChan
       @seen: face_box?
       @last_pose: pose?
       @reply: String?
+      @talk: untyped
+      @fix: untyped
+      @reading: String
+      @next_chat: Integer
+      @chose: bool
 
       def initialize: (
         faces: Array[Stackchan::BLE::FrameCodec::face_name],
@@ -76,8 +81,12 @@ module StackChan
       private
 
       def reset: () -> void
-      def look: (Session s, snapshot snap) -> Array[String]?
-      def read: (Session s, String raw) -> Array[String]
+      def converse: (Session s, snapshot? snap) -> Array[String]
+      def notice: (snapshot snap) -> bool
+      def look: (Session s, snapshot snap, bool arrived) -> Array[String]?
+      def read: (String raw) -> Array[String]
+      def fixed: (Session s) -> Array[String]
+      def heard: (Session s) -> Array[String]
       def one_line: (String text) -> String
       def react: (Session s, String prompt) -> Array[String]
       def biggest: (Array[face_box] faces) -> face_box

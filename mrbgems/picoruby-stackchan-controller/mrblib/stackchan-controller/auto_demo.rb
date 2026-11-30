@@ -37,6 +37,8 @@ module StackChan
         @mind     = mind
         @react_ms = react_ms
         @clock    = clock
+        @talk     = nil
+        @fix      = nil
         reset
       end
 
@@ -52,12 +54,11 @@ module StackChan
         @steps += 1
         snap = @camera ? @camera.snapshot : nil
         @seen = snap && !snap[:faces].empty? ? biggest(snap[:faces]) : nil
+        talk = converse(s, snap)
+        return ["auto watching state=#{snap[:state]} seq=#{snap[:seq]}"] + talk if snap && !@seen
         lines = @seen ? [expression_line(@seen)] : []
-        reacted = snap ? look(s, snap) : nil
-        return lines + reacted if reacted
-        return ["auto watching state=#{snap[:state]} seq=#{snap[:seq]}"] if snap && !@seen
-        return lines + chat_step(s) if @ai_every && @steps % @ai_every == 0
-        lines << show(s, @seen)
+        lines.concat(talk)
+        lines << show(s, @seen) unless @chose
         if @seen
           tracked = track(s, mirror(@seen))
           lines << tracked if tracked
@@ -93,6 +94,32 @@ module StackChan
         @last_text     = ""
         @seen          = nil
         @last_pose     = nil
+        @next_chat     = @ai_every || 0
+        @chose         = false
+      end
+
+      def converse(s, snap)
+        @chose = false
+        arrived = snap ? notice(snap) : false
+        if @fix
+          return ["auto thinking"] unless @fix.status == :DORMANT
+          return fixed(s)
+        end
+        if @talk
+          return ["auto thinking"] unless @talk.status == :DORMANT
+          return heard(s)
+        end
+        reacted = snap ? look(s, snap, arrived) : nil
+        return reacted if reacted
+        return chat_step(s) if @ai_every && @steps >= @next_chat && (!@camera || @seen)
+        []
+      end
+
+      def notice(snap)
+        faces = snap[:faces]
+        arrived = !faces.empty? && @faces_seen == 0
+        @faces_seen = faces.size
+        arrived
       end
 
       def track(s, pose)
@@ -101,29 +128,33 @@ module StackChan
         "#{line} robot=#{@reply.to_s.chomp}"
       end
 
-      def look(s, snap)
-        faces = snap[:faces]
-        arrived = !faces.empty? && @faces_seen == 0
-        @faces_seen = faces.size
+      def look(s, snap, arrived)
         return nil if @clock.call < @react_free_at
         text = snap[:text]
         if !text.empty? && text != @last_text
           @last_text = text
-          return read(s, text)
+          return read(text)
         end
         return react(s, GREET_PROMPT) if arrived
         nil
       end
 
-      def read(s, raw)
+      def read(raw)
         @react_free_at = @clock.call + @react_ms
         seen = one_line(raw)[0, TEXT_LIMIT]
-        fixed = @mind ? @mind.correct(seen) : nil
-        fixed = fixed ? one_line(fixed) : ""
-        fixed = seen if fixed.empty?
+        @reading = seen
+        mind = @mind
+        @fix = Task.new { mind ? mind.correct(seen) : nil }
+        ["auto read=#{seen}"]
+      end
+
+      def fixed(s)
+        got = @fix.value
+        @fix = nil
+        fixed = got.is_a?(String) ? one_line(got) : ""
+        fixed = @reading if fixed.empty?
         s.text(fixed)
-        lines = ["auto read=#{seen}", "auto fixed=#{fixed}"]
-        lines.concat(chat(s, "（カメラに文字が映った）見せてくれた文字は「#{fixed}」。この内容について、あなたの感想をひとこと話して"))
+        ["auto fixed=#{fixed}"] + chat(s, "（カメラに文字が映った）見せてくれた文字は「#{fixed}」。この内容について、あなたの感想をひとこと話して")
       end
 
       def one_line(text)
@@ -163,8 +194,16 @@ module StackChan
 
       def chat(s, prompt)
         asked = @seen ? "#{prompt}\n（目の前の人の表情: #{AutoDemo.expression(@seen)}）" : prompt
-        reply = s.chat(asked, speak: false)
-        lines = ["auto chat=#{prompt}"]
+        @talk = Task.new { s.chat(asked, speak: false) }
+        ["auto chat=#{prompt}"]
+      end
+
+      def heard(s)
+        reply = @talk.value
+        @talk = nil
+        @next_chat = @steps + @ai_every if @ai_every
+        return ["auto chat error=#{reply.class}: #{reply.message}"] if reply.is_a?(Exception)
+        lines = []
         face = act(s)
         lines << face if face
         lines << "speak=#{reply}" if reply
@@ -176,6 +215,7 @@ module StackChan
         face = choice ? choice["face"] : nil
         return nil unless FACE_NAMES.include?(face)
         s.face(face.to_sym)
+        @chose = true
         "auto ai face=#{face}"
       end
 
