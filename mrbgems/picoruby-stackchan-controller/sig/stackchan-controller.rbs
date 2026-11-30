@@ -17,6 +17,7 @@ module StackChan
     @daemon: Daemon?
     @out: ^(String) -> void
     @finished: Array[[String, Array[String]]]
+    @later_tasks: Array[Task]
 
     attr_reader declared: Hash[Symbol, declared]
     attr_reader touch_handlers: Array[^(Session, Symbol?) -> void]

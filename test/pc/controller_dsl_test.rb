@@ -426,6 +426,20 @@ class ControllerDslTest < Picotest::Test
     assert_equal ["=7", "OK face=joy"], @lines
   end
 
+  def test_actions_from_later_leave_no_task_behind_once_their_results_are_read
+    GC.start
+    before = ObjectSpace.count_objects[:T_DATA]
+    i = 0
+    while i < 20
+      @app.later("#{i} face joy")
+      settle
+      @app.results("")
+      i += 1
+    end
+    GC.start
+    assert_true ObjectSpace.count_objects[:T_DATA] - before <= 1
+  end
+
   def test_later_passes_the_rest_of_the_line_as_the_argument
     @app.later("8 parse hello  world")
     settle
