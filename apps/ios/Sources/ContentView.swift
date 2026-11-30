@@ -25,6 +25,8 @@ struct ContentView: View {
     @State private var mode: String?
     @State private var modeTask: Task<Void, Never>?
     @State private var speech: Task<Void, Never>?
+    @State private var inFlight: Set<String> = []
+    @State private var talking = 0
 
     private var running: Bool { mode != nil }
 
@@ -45,7 +47,7 @@ struct ContentView: View {
                                 .textFieldStyle(.roundedBorder)
                             Button("Speak") { speak() }
                                 .buttonStyle(.glass)
-                                .disabled(speaking || running || text.isEmpty)
+                                .disabled(speaking || talking > 0 || !inFlight.isEmpty || running || text.isEmpty)
                         }
                     }
 
@@ -54,7 +56,7 @@ struct ContentView: View {
                             ForEach(actions) { action in
                                 Button(action.label) { send(action.name, text) }
                                     .buttonStyle(.glass)
-                                    .disabled(running)
+                                    .disabled(running || inFlight.contains(action.name))
                             }
                         }
                     }
@@ -155,19 +157,29 @@ struct ContentView: View {
     }
 
     private func send(_ method: String, _ arg: String) {
+        inFlight.insert(method)
         VMExecutor.shared.call(method, arg) { result in
             self.output = result.isEmpty ? "(no output)" : result
-            self.queueSpeech(result)
+            let job = self.queueSpeech(result)
+            Task {
+                await job?.value
+                _ = self.inFlight.remove(method)
+            }
         }
     }
 
-    private func queueSpeech(_ result: String) {
-        guard result.split(separator: "\n").contains(where: { $0.hasPrefix("speak=") }) else { return }
+    @discardableResult
+    private func queueSpeech(_ result: String) -> Task<Void, Never>? {
+        guard result.split(separator: "\n").contains(where: { $0.hasPrefix("speak=") }) else { return nil }
         let previous = speech
-        speech = Task {
+        talking += 1
+        let job = Task {
             await previous?.value
             await speakLines(result)
+            talking -= 1
         }
+        speech = job
+        return job
     }
 
     private func callVM(_ method: String, _ arg: String) async -> String {
@@ -190,7 +202,7 @@ struct ContentView: View {
                 output += "\nspeech synthesis failed"
                 continue
             }
-            _ = await callVM("play_audio", hex)
+            _ = await callVM("speak_audio", hex)
         }
     }
 
@@ -230,7 +242,7 @@ struct ContentView: View {
                 self.speaking = false
                 return
             }
-            VMExecutor.shared.call("play_audio", hex) { result in
+            VMExecutor.shared.call("speak_audio", hex) { result in
                 self.output = result.isEmpty ? "(no output)" : result
                 self.speaking = false
             }

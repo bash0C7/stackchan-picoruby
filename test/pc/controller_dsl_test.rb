@@ -315,12 +315,6 @@ class ControllerDslTest < Picotest::Test
     assert_equal ["<F:2>\n"], @radio.rx_frames
   end
 
-  def test_play_audio_answers_at_once_and_a_task_plays_it
-    assert_equal "OK play_audio bytes=2", @app.__send__(:play_audio, "7f7f")[:out]
-    settle
-    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
-  end
-
   class OrderRadio < FakeRobotRadio
     attr_reader :order
 
@@ -362,11 +356,26 @@ class ControllerDslTest < Picotest::Test
     end
   end
 
+  def test_speak_audio_from_later_answers_after_the_clip_has_played
+    @app.later("1 speak_audio 7f7f")
+    wait_audio
+    @app.results("")
+    assert_equal ["=1", "OK speak_audio bytes=2"], @lines
+    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
+  end
+
+  def test_play_audio_is_not_an_action
+    @app.later("2 play_audio 7f7f")
+    settle
+    @app.results("")
+    assert_equal ["=2", "error: unknown action: play_audio"], @lines
+  end
+
   def test_a_command_from_another_task_goes_between_audio_chunks
     @app = wire(app, radio: OrderRadio.new)
     @app.__send__(:connect, "")
     session = @daemon.session
-    @app.__send__(:play_audio, clip_hex("7f", 3))
+    @app.later("1 speak_audio #{clip_hex('7f', 3)}")
     Task.new { session.face(:joy) }
     settle
     order = @radio.order
@@ -377,8 +386,8 @@ class ControllerDslTest < Picotest::Test
   def test_two_clips_sent_at_once_do_not_mix_their_chunks
     @app = wire(app, radio: OrderRadio.new)
     @app.__send__(:connect, "")
-    @app.__send__(:play_audio, clip_hex("7f", 2))
-    @app.__send__(:play_audio, clip_hex("01", 2))
+    @app.later("1 speak_audio #{clip_hex('7f', 2)}")
+    @app.later("2 speak_audio #{clip_hex('01', 2)}")
     wait_audio
     assert_equal [:begin, :chunk, :chunk, :play, :begin, :chunk, :chunk, :play], @radio.order.select { |o| o != :command }
     assert_equal [0x7f, 0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
@@ -387,9 +396,9 @@ class ControllerDslTest < Picotest::Test
   def test_a_clip_whose_link_drops_while_it_is_sent_does_not_hold_back_the_next_clip
     @app = wire(app, radio: DropOnChunkRadio.new)
     @app.__send__(:connect, "")
-    @app.__send__(:play_audio, clip_hex("7f", 2))
+    @app.later("1 speak_audio #{clip_hex('7f', 2)}")
     wait_audio
-    @app.__send__(:play_audio, clip_hex("01", 2))
+    @app.later("2 speak_audio #{clip_hex('01', 2)}")
     wait_audio
     assert_equal [0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
   end

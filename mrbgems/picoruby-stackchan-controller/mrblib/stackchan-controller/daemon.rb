@@ -131,10 +131,6 @@ module StackChan
         end
       end
 
-      def play(ulaw)
-        guarded("play_audio") { linked { @session.speak_audio(ulaw) } }
-      end
-
       def remote(msg, args = [])
         { status: :ok, out: with_link { @session.remote(msg, *args) }, message: nil }
       rescue Busy => e
@@ -168,11 +164,6 @@ module StackChan
           ulaw = audio_bytes(arg)
           with_link { @session.speak_audio(ulaw) }
           "OK speak_audio bytes=#{ulaw.bytesize}"
-        when :play_audio
-          ulaw = audio_bytes(arg)
-          daemon = self
-          Task.new(name: "play_audio") { daemon.play(ulaw) }
-          "OK play_audio bytes=#{ulaw.bytesize}"
         else
           blk = @actions[key][:blk]
           args = Args.new(arg, flags: @actions[key][:flags])

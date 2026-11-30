@@ -68,7 +68,6 @@ module StackChan
       def every: (Integer ms) { (Session) -> void } -> self
       def linked: [T] () { () -> T } -> T
       def unlocked: [T] () { () -> T } -> T
-      def play: (String ulaw) -> void
       def start: () -> self
       def join: () -> untyped
       def status: () -> Hash[Symbol, untyped]

@@ -135,7 +135,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb",
-      "line": 223,
+      "line": 214,
       "column": 34,
       "severity": "error",
       "rule": "call.possible-nil-receiver",

@@ -269,7 +269,9 @@ runs, the app shows the camera with a box on each face and each recognized
 line, next to the output. The iPhone app also has a
 `Chat` button: it sends the text field to the model and the robot shows and
 speaks the reply. A button does not wait for the one before it: while the model thinks
-about a chat, the face, LED and head buttons still move the robot.
+about a chat, the face, LED and head buttons still move the robot. A pressed
+button stays greyed until its action is done and its reply has been spoken,
+and Speak stays greyed while any action or speech is under way.
 
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.
