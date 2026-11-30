@@ -54,6 +54,9 @@ App = StackChan.controller do |c|
     "OK selftest detail=#{s.selftest.inspect}"
   end
 
+  c.action(:amp_volume_down, label: "Amp volume −") { |s, _a| "OK amp_volume=#{s.amp_volume(:down)}" }
+  c.action(:amp_volume_up, label: "Amp volume +") { |s, _a| "OK amp_volume=#{s.amp_volume(:up)}" }
+
   c.action(:chat, label: "Chat") do |s, a|
     reply = s.chat(a.text, speak: false)
     reply ? "speak=#{reply}" : "reply=(none)"

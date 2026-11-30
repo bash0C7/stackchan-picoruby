@@ -224,6 +224,12 @@ class IosAppTest < Picotest::Test
     assert_equal ["<selftest:run>\n"], @radio.rx_frames
   end
 
+  def test_amp_volume_buttons_step_the_robot_amp_by_3_db
+    assert_equal ok("OK amp_volume=-3"), @daemon.act("amp_volume_down", "")
+    assert_equal(-3, @radio.speaker.volume_db)
+    assert_equal ok("OK amp_volume=0"), @daemon.act("amp_volume_up", "")
+  end
+
   def test_the_app_holds_the_link_for_ten_seconds
     assert_equal 10_000, IosApp.hold_ms
   end
@@ -235,7 +241,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
               "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
-              "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
+              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
               "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 

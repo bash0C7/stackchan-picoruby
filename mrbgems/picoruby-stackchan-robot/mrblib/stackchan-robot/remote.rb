@@ -3,7 +3,7 @@ module StackChan
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
                    :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
-                   :servo_health]
+                   :servo_health, :amp_volume]
 
       TOUCH_QUEUE_CAP = 16
 
@@ -103,6 +103,13 @@ module StackChan
 
       def audio_done
         !@audio_pending && !playing?
+      end
+
+      def amp_volume(db = nil)
+        speaker = @speaker
+        return nil unless speaker
+        speaker.volume_db = db unless db.nil?
+        speaker.volume_db
       end
 
       def servo_health

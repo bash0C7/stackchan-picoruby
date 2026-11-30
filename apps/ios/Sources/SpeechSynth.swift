@@ -3,7 +3,9 @@ import AVFoundation
 final class SpeechSynth: NSObject {
     static let shared = SpeechSynth()
 
-    private let gain: Float = 0.175
+    static let gainKey = "voiceGain"
+    static let defaultGain = 0.175
+
     private let targetRate: Double = 8000.0
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -21,6 +23,7 @@ final class SpeechSynth: NSObject {
             return
         }
 
+        let gain = Float(UserDefaults.standard.object(forKey: Self.gainKey) as? Double ?? Self.defaultGain)
         var converter: AVAudioConverter?
         var samples: [Float] = []
         var failed = false
@@ -31,7 +34,7 @@ final class SpeechSynth: NSObject {
             guard let pcm = buffer as? AVAudioPCMBuffer else { return }
             if pcm.frameLength == 0 {
                 finished = true
-                let hex = failed ? nil : Self.encodeMuLawHex(samples, gain: self.gain)
+                let hex = failed ? nil : Self.encodeMuLawHex(samples, gain: gain)
                 DispatchQueue.main.async { completion(hex) }
                 return
             }

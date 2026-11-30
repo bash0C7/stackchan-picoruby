@@ -38,6 +38,9 @@ App = StackChan.controller do |c|
     "OK head_sweep"
   end
 
+  c.action(:amp_volume_down, label: "アンプ音量−") { |s, _a| "OK amp_volume=#{s.amp_volume(:down)}" }
+  c.action(:amp_volume_up, label: "アンプ音量＋") { |s, _a| "OK amp_volume=#{s.amp_volume(:up)}" }
+
   c.action(:auto_start, label: "自動スタート") { |s, _a| auto.start(s) }
   c.action(:auto_step, label: "自動ステップ") { |s, _a| auto.step(s) }
   c.action(:auto_stop, label: "自動ストップ") { |s, _a| auto.stop(s) }

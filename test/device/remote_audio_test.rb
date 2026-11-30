@@ -3,6 +3,7 @@ class RemoteAudioTest < Picotest::Test
 
   class HeldSpeaker
     attr_reader :played
+    attr_accessor :volume_db
 
     def initialize
       @played = []
@@ -75,6 +76,20 @@ class RemoteAudioTest < Picotest::Test
     settle
     assert_equal ["first", "second"], @speaker.played
     assert_true @remote.audio_done
+  end
+
+  def test_amp_volume_sets_the_speaker_volume_and_answers_it
+    assert_equal(-6, @remote.amp_volume(-6))
+    assert_equal(-6, @speaker.volume_db)
+    assert_equal(-6, @remote.amp_volume)
+  end
+
+  def test_amp_volume_is_exposed_over_druby
+    assert_true @remote.exposed.include?(:amp_volume)
+  end
+
+  def test_amp_volume_without_a_speaker_is_nil
+    assert_nil StackChan::Robot::Remote.new(nil).amp_volume(-6)
   end
 
   def test_of_two_clips_waiting_only_the_newer_one_plays

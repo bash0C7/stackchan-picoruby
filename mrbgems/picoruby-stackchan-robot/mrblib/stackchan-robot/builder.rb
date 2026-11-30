@@ -57,6 +57,11 @@ module StackChan
         @robot.periodic << [ms, handler]
       end
 
+      def speaker(volume_db:)
+        AW88298.volume_reg(volume_db)
+        @robot.speaker_volume_db = volume_db
+      end
+
       def release_after(ms)
         unless ms.is_a?(Integer) && ms > 0
           raise ArgumentError, "release_after: must be a positive Integer of ms, got #{ms.inspect}"

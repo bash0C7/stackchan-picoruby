@@ -136,7 +136,7 @@ class DrbChannelTest < Picotest::Test
   def test_exposed_is_the_built_ins_then_the_remote_handler_names
     assert_equal [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
                   :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
-                  :servo_health, :wave], @front.exposed
+                  :servo_health, :amp_volume, :wave], @front.exposed
   end
 
   def test_a_remote_handler_can_yield_to_the_scheduler_when_called_through_the_responder

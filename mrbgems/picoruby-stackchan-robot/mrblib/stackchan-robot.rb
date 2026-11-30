@@ -21,7 +21,7 @@ module StackChan
 
     attr_reader :faces, :face_index, :boot_handlers, :touch_handlers,
                 :frame_handlers, :remote_handlers, :periodic
-    attr_accessor :release_after
+    attr_accessor :release_after, :speaker_volume_db
 
     def initialize
       @faces           = {}
@@ -32,6 +32,7 @@ module StackChan
       @remote_handlers = {}
       @periodic        = []
       @release_after   = nil
+      @speaker_volume_db = nil
     end
 
     def validate
@@ -68,6 +69,7 @@ module StackChan
     def serve(boot, peripheral_class)
       sleep_ms 5000
       devices = boot.run
+      devices[:speaker].volume_db = @speaker_volume_db if @speaker_volume_db && devices[:speaker]
       sleep_ms 3000
       puts "[application] BLE peripheral starting (infinite advertise)"
       peripheral = peripheral_class.new(

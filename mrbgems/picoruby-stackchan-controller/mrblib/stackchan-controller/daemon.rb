@@ -164,6 +164,14 @@ module StackChan
           ulaw = audio_bytes(arg)
           with_link { @session.speak_audio(ulaw) }
           "OK speak_audio bytes=#{ulaw.bytesize}"
+        when :amp_volume
+          db = with_link { @session.amp_volume(amp_level(first_word(arg))) }
+          "OK amp_volume=#{db.nil? ? 'unknown' : db}"
+        when :voice_gain
+          text = first_word(arg)
+          @session.voice_gain = gain_value(text) unless text.empty?
+          gain = @session.voice_gain
+          "OK voice_gain=#{gain.nil? ? 'default' : gain}"
         else
           blk = @actions[key][:blk]
           args = Args.new(arg, flags: @actions[key][:flags])
@@ -204,6 +212,37 @@ module StackChan
         data = arg.to_s
         raise ArgumentError, "speak_audio: a String argument must be hex" unless hex?(data)
         [data].pack("H*")
+      end
+
+      def first_word(arg)
+        (arg.is_a?(Array) ? arg[0] : arg).to_s.strip
+      end
+
+      def amp_level(text)
+        return nil if text.empty?
+        return text.to_sym if text == "down" || text == "up"
+        number(text)
+      end
+
+      def gain_value(text)
+        gain = number(text)
+        raise ArgumentError, "voice_gain: must be from 0 to 1, got #{text}" unless gain >= 0 && gain <= 1
+        gain
+      end
+
+      def number(text)
+        body = text.start_with?("-") ? text[1, text.size - 1].to_s : text
+        dots = 0
+        ok = !body.empty?
+        body.each_char do |c|
+          if c == "."
+            dots += 1
+          elsif c < "0" || c > "9"
+            ok = false
+          end
+        end
+        raise ArgumentError, "not a number: #{text}" unless ok && dots <= 1 && body != "."
+        dots == 1 ? text.to_f : text.to_i
       end
 
       def hex?(s)

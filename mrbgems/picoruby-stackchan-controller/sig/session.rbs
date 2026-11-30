@@ -11,6 +11,7 @@ module StackChan
         def audio_done?: () -> bool
         def audio_done_timeout_ms: (Integer n) -> Integer
         def call_front: (Symbol msg, Array[untyped] args) -> untyped
+        def amp_volume: (untyped db) -> untyped
       end
 
       interface _Engine
@@ -28,6 +29,9 @@ module StackChan
       AUDIO_POLL_MS: Integer
       AUDIO_TAIL_MS: Integer
       AUDIO_MARGIN_MS: Integer
+      AUDIO_YIELD_MS: Integer
+      AMP_STEP_DB: Integer
+      AMP_MIN_DB: Integer
 
       @central: _Central
       @engine: _Engine
@@ -35,9 +39,14 @@ module StackChan
       @log: ^(String) -> void
       @state: Hash[Symbol, String?]
       @fallback_audio: String?
+      @voice_gain: untyped
+      @uploading: bool
 
       attr_reader state: Hash[Symbol, String?]
       attr_accessor fallback_audio: String?
+      attr_accessor voice_gain: untyped
+
+      def amp_volume: (?untyped level) -> untyped
 
       def initialize: (
         central: _Central,
@@ -75,6 +84,7 @@ module StackChan
       private
 
       def voice: () -> _Voice
+      def step: (untyped now, Symbol level) -> untyped
       def record: (Symbol action, ?Hash[Symbol, String?] extras) -> void
     end
   end

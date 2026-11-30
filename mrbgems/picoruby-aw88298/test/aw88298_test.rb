@@ -24,6 +24,41 @@ class AW88298Test < Picotest::Test
     assert_equal [0x36, [0x61, 0x06, 0x73]], i2c.writes[0]
   end
 
+  def speaker(i2c, **opts)
+    AW88298.new(i2c: i2c, i2s: I2S.new(sample_rate: 8000), **opts)
+  end
+
+  def test_init_amp_writes_the_volume_given_in_db
+    i2c = FakeI2C.new
+    speaker(i2c, volume_db: -3).init_amp(8000)
+    assert_equal [0x36, [0x0C, 0x06, 0x64]], i2c.writes[4]
+  end
+
+  def test_volume_db_writes_register_0c_in_half_db_steps
+    i2c = FakeI2C.new
+    spk = speaker(i2c)
+    spk.volume_db = -24
+    assert_equal [[0x36, [0x0C, 0x30, 0x64]]], i2c.writes
+    assert_equal(-24, spk.volume_db)
+  end
+
+  def test_volume_db_truncates_toward_louder_like_esp_codec_dev
+    i2c = FakeI2C.new
+    speaker(i2c).volume_db = -10.3
+    assert_equal [0x36, [0x0C, 0x14, 0x64]], i2c.writes.last
+  end
+
+  def test_volume_db_starts_at_0
+    assert_equal 0, speaker(FakeI2C.new).volume_db
+  end
+
+  def test_volume_db_outside_0_to_minus_96_raises
+    spk = speaker(FakeI2C.new)
+    assert_raise(ArgumentError) { spk.volume_db = 1 }
+    assert_raise(ArgumentError) { spk.volume_db = -97 }
+    assert_raise(ArgumentError) { speaker(FakeI2C.new, volume_db: 3) }
+  end
+
   def clip(n)
     s = "\0" * n
     i = 0
