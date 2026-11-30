@@ -4,7 +4,7 @@ final class SpeechSynth: NSObject {
     static let shared = SpeechSynth()
 
     static let gainKey = "voiceGain"
-    static let defaultGain = 0.175
+    static let defaultGain = 0.07
 
     private let targetRate: Double = 8000.0
 

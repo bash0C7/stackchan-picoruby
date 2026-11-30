@@ -480,7 +480,7 @@ Two settings set the loudness:
 - **Sample gain**, on the controller: the factor applied to the samples before
   mu-law encoding. On the Mac it is `voice_gain` (`stackchan voice_gain 0.04`,
   `say --gain`; the sidecar default is 0.05). On the iPhone it is the
-  `Voice gain` slider (0.175 until changed).
+  `Voice gain` slider (0.07 until changed).
 - **Amp volume**, on the robot: the AW88298 volume register in dB, from 0 (full)
   to -96, in 0.5 dB steps. `bot.speaker volume_db: -3` in `apps/robot/app.rb`
   sets it at boot. `stackchan amp_volume -6`, `amp_volume down` and
