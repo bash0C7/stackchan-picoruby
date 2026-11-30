@@ -3,7 +3,7 @@ module StackChan
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
                    :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
-                   :servo_health, :amp_volume]
+                   :servo_health, :amp_volume, :memory]
 
       TOUCH_QUEUE_CAP = 16
 
@@ -22,6 +22,7 @@ module StackChan
         @head         = head
         @touch_queue  = []
         @audio_buf    = String.new
+        @audio_text   = nil
         @audio_pending = false
         @player       = nil
         names = remote_handlers.keys
@@ -70,6 +71,28 @@ module StackChan
         lines
       end
 
+      def memory(gc = nil)
+        GC.start if gc
+        stats = Object.const_defined?(:PicoRubyVM) ? PicoRubyVM.memory_statistics : {}
+        keys = stats.keys
+        pairs = []
+        counts = ObjectSpace.count_objects
+        names = [:TOTAL, :FREE, :T_STRING, :T_ARRAY, :T_HASH, :T_OBJECT, :T_DATA, :T_PROC, :T_ENV]
+        n = 0
+        while n < names.size
+          pairs << "#{names[n]}:#{counts[names[n]]}" if counts.key?(names[n])
+          n += 1
+        end
+        i = 0
+        while i < keys.size
+          pairs << "#{keys[i]}:#{stats[keys[i]]}"
+          i += 1
+        end
+        lines = Lines.new
+        lines.write("<memory:#{pairs.join(',')}>\n")
+        lines
+      end
+
       def selftest
         command({ "selftest" => "run" })
       end
@@ -87,6 +110,7 @@ module StackChan
 
       def audio_begin(n)
         @audio_buf = String.new
+        @audio_text = nil
         @audio_pending = false
         true
       end
@@ -96,7 +120,8 @@ module StackChan
         @audio_buf.bytesize
       end
 
-      def audio_play
+      def audio_play(text = nil)
+        @audio_text = text
         @audio_pending = true
         true
       end
@@ -127,10 +152,18 @@ module StackChan
       end
 
       def perform_audio_play
+        player = @player
+        if player && player.status == :DORMANT
+          player.close
+          @player = nil
+        end
         if @audio_pending && !playing?
           @audio_pending = false
           clip = @audio_buf
+          shown = @audio_text
+          @audio_text = nil
           speaker = @speaker
+          text(shown) if shown
           @player = Task.new { speaker.play_ulaw(clip) } if speaker && clip.bytesize > 0
         end
         playing?

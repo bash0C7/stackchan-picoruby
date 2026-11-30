@@ -30,4 +30,5 @@ paths:
   - 名前で呼ばれる側（iOS/watchOS bridgeが`App.__send__`で呼ぶcontroller、`DRbBle::Responder`が`send`で呼ぶrobotの`Remote`）はその名前を実methodとして定義する（`Controller#define_action`、`Remote#define_handler`）。robotではC関数呼び出しがVMをもう1段積む。
   - hostでは`Task.pass`するradio（`test/pc/passing_radio.rb`）と`Task.pass`するhandler（`test/device/drb_channel_test.rb`）で回帰検出する。
 - **Mac VM（controllerコード）の制約**: Mutex/Threadは無い（timesliceの`Task`と`Task::Queue`）。drbはkwargs（Hash引数）もremote blockも運ばない（pollする）。`system`はbackgroundにもredirectにもできない（backendはlaunchd起動）。regexpに`|`選択が無い。`gsub`/`sub`はmultibyteを誤る（`each_char`を使う）。引数無し`module_function`は効かない。
+- **`Task`は`close`するまで消えない**: mruby-taskのGCは終わった（`:DORMANT`の）taskも全部markし、task自身も`mrb_gc_register`で守られているため、参照を捨てても`Task#close`まで回収されない。blockが閉じこめた変数（音声clip等）も残る。終わったtaskは、値を読んだら（読まないなら`:DORMANT`を見てから）`close`する。robotでは1 clipごとに約46KBずつ減り、1MBのheapを15 clipほどで使い切って`NoMemoryError`でVMが終わった。hostの`ObjectSpace.count_objects[:T_DATA]`で回帰検出できる。
 - **`Task.new`の`self`**: `Task.new`のblockは`self`がトップレベルの`main`で走る。block内で使うreceiverやinstance変数は先にlocal変数へ取ってから渡す（`Daemon#start_tick`）。

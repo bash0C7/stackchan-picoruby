@@ -99,9 +99,9 @@ module StackChan
         remote_call { remote.audio_chunk(bytes) }
       end
 
-      def audio_play
+      def audio_play(text = nil)
         raise ConnectionError, "not connected" unless @connected
-        remote_call { remote.audio_play }
+        remote_call { remote.audio_play(text) }
       end
 
       def amp_volume(db)

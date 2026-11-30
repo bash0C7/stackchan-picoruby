@@ -46,7 +46,7 @@ key-value vocabulary that the FrameParser in the
 the robot answers with.
 
 Audio is a sequence of dRuby calls: `audio_begin`, `audio_chunk` (2048 bytes
-each), `audio_play`, then polling `audio_done`.
+each), `audio_play` with the clip's subtitle, then polling `audio_done`.
 
 ## Code layout
 
@@ -271,10 +271,20 @@ line, next to the output. The iPhone app also has a
 speaks the reply. A button does not wait for the one before it: while the model thinks
 about a chat, the face, LED and head buttons still move the robot. A pressed
 button stays greyed until its action is done and its reply has been spoken,
-and Speak stays greyed while any action or speech is under way.
+and Speak stays greyed while any action or speech is under way. Speech on the
+iPhone is spoken one line at a time, in the order it was asked for.
 
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.
+Launched with `-StackchanPress "connect;speak こんにちは;wait 1;chat 元気？"` the
+iPhone app presses those buttons in that order (`wait` pauses for seconds) and
+writes each call to the VM and its result, with a timestamp, to
+`Documents/press.log` in its container:
+
+```sh
+xcrun devicectl device process launch --terminate-existing --device <udid> -- com.bash0c7.picoruby.Stackchan -StackchanPress "connect;speak こんにちは;wait 1;chat 元気？"
+xcrun devicectl device copy from --device <udid> --domain-type appDataContainer --domain-identifier com.bash0c7.picoruby.Stackchan --source Documents/press.log --destination press.log
+```
 `rake acceptance:darwin` builds both apps for the device, runs the iPhone app
 that way against the robot, and hands the robot Mac → iPhone → Mac. It is
 optional: the verdict does not need it. The Apple Watch app is driven by hand
@@ -463,11 +473,12 @@ macOS synthesizes speech with `say`, converts 8 kHz mono PCM to G.711 mu-law,
 and sends it to the robot as dRuby calls over BLE.
 
 The PC side calls `audio_begin(N)` (N = mu-law byte count), sends the bytes with
-`audio_chunk` in 2048-byte calls, and calls `audio_play`, which reserves the
+`audio_chunk` in 2048-byte calls, and calls `audio_play(text)`, which reserves the
 playback and returns. On its next link-loop tick the robot starts a task that
 plays the buffer, and the link loop keeps answering dRuby calls and moving the
-head while it plays. A clip that arrives during playback plays after the
-current one; only the newest waiting clip is kept. The PC waits `N / 8` ms plus 1 s, then
+head while it plays. The robot draws `text`, the clip's subtitle, as that clip
+starts. A clip that arrives during playback plays after the
+current one; only the newest waiting clip is kept, with its subtitle. The PC waits `N / 8` ms plus 1 s, then
 asks `audio_done` every 500 ms until it answers true, for at most
 `3300 + N × 6 / 5` ms clamped to 30-180 s.
 

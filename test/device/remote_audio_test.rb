@@ -27,9 +27,22 @@ class RemoteAudioTest < Picotest::Test
     end
   end
 
+  class DrawnText
+    attr_reader :drawn
+
+    def initialize
+      @drawn = []
+    end
+
+    def handle_to(pairs, _out)
+      @drawn << pairs["text"] if pairs.key?("text")
+    end
+  end
+
   def setup
     @speaker = HeldSpeaker.new
-    @remote = StackChan::Robot::Remote.new(nil, speaker: @speaker)
+    @screen = DrawnText.new
+    @remote = StackChan::Robot::Remote.new(@screen, speaker: @speaker)
   end
 
   def settle
@@ -40,10 +53,62 @@ class RemoteAudioTest < Picotest::Test
     end
   end
 
-  def send_clip(bytes)
+  def send_clip(bytes, text = nil)
     @remote.audio_begin(bytes.bytesize)
     @remote.audio_chunk(bytes)
-    @remote.audio_play
+    @remote.audio_play(text)
+  end
+
+  def test_a_subtitle_sent_with_a_clip_is_drawn_when_that_clip_starts
+    @speaker.hold
+    send_clip("first", "いち")
+    assert_equal [], @screen.drawn
+    @remote.perform_audio_play
+    assert_equal ["いち"], @screen.drawn
+    settle
+    send_clip("second", "に")
+    @remote.perform_audio_play
+    settle
+    assert_equal ["いち"], @screen.drawn
+    @speaker.release
+    settle
+    @remote.perform_audio_play
+    assert_equal ["いち", "に"], @screen.drawn
+  end
+
+  def test_the_subtitle_of_a_replaced_clip_is_not_drawn
+    @speaker.hold
+    send_clip("first", "いち")
+    @remote.perform_audio_play
+    settle
+    send_clip("second", "に")
+    send_clip("third", "さん")
+    @speaker.release
+    settle
+    @remote.perform_audio_play
+    assert_equal ["いち", "さん"], @screen.drawn
+  end
+
+  def test_played_clips_leave_no_task_behind
+    GC.start
+    before = ObjectSpace.count_objects[:T_DATA]
+    i = 0
+    while i < 20
+      send_clip("clip#{i}")
+      @remote.perform_audio_play
+      settle
+      @remote.perform_audio_play
+      i += 1
+    end
+    GC.start
+    assert_true ObjectSpace.count_objects[:T_DATA] - before <= 1
+    assert_true @remote.audio_done
+  end
+
+  def test_a_clip_without_a_subtitle_draws_nothing
+    send_clip("ab")
+    @remote.perform_audio_play
+    assert_equal [], @screen.drawn
   end
 
   def test_the_tick_starts_playback_and_returns_while_the_clip_plays

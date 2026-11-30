@@ -18,7 +18,7 @@ module StackChan
         def touches: () -> Array[Integer]?
         def audio_begin: (Integer n) -> untyped
         def audio_chunk: (String? bytes) -> untyped
-        def audio_play: () -> untyped
+        def audio_play: (?String? text) -> untyped
         def audio_done: () -> bool
         def amp_volume: (untyped db) -> untyped
       end
@@ -64,7 +64,7 @@ module StackChan
       def keepalive: () -> Array[Integer]?
       def audio_begin: (Integer n) -> untyped
       def audio_chunk: (String? bytes) -> untyped
-      def audio_play: () -> untyped
+      def audio_play: (?String? text) -> untyped
       def audio_done?: () -> bool
       def audio_done_timeout_ms: (Integer n) -> Integer
       def amp_volume: (untyped db) -> untyped

@@ -33,11 +33,26 @@ class SessionTest < Picotest::Test
     end
   end
 
-  def build(hold: 10_000, voice: StubVoice.new)
+  class PlayLoggingRemote < LoggingRemote
+    def audio_play(text = nil)
+      @log << "audio_play"
+      super
+    end
+  end
+
+  class PlayLoggingRadio < FakeRobotRadio
+    def initialize
+      super
+      @remote = PlayLoggingRemote.new(@dispatcher, speaker: @speaker, head: @head, log: @rx_frames)
+      @responder = DRbBle::Responder.new(@remote, allow: @remote.exposed)
+    end
+  end
+
+  def build(hold: 10_000, voice: StubVoice.new, radio: FakeRobotRadio)
     FakeClock.reset(0)
     @logs = []
     log = ->(line) { @logs << line }
-    @radio = FakeRobotRadio.new
+    @radio = radio.new
     @central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: @radio, log_fn: ->(line) {})
     @link = StackChan::Controller::Link.new(central: @central, clock: -> { FakeClock.now }, hold: hold, log: log)
     @voice = voice
@@ -222,6 +237,28 @@ class SessionTest < Picotest::Test
     assert_equal [400], @radio.speaker.played.map(&:bytesize)
     assert_equal 1050, FakeClock.sleeps.last
     assert_equal [[:synthesize, 1]], @voice.token_sizes
+  end
+
+  def test_say_hands_its_subtitle_to_the_robot_with_the_clip
+    build(radio: PlayLoggingRadio)
+    face("neutral")
+    say("hello")
+    assert_equal ["<F:0>\n", "audio_play", "<text:hello>\n"], @radio.rx_frames
+  end
+
+  def test_speak_audio_with_a_subtitle_shows_it_when_the_clip_starts
+    build(radio: PlayLoggingRadio)
+    face("neutral")
+    assert_equal "OK speak_audio bytes=2", @daemon.act(:speak_audio, "7f7f やっほー")[:out]
+    assert_equal ["<F:0>\n", "audio_play", "<text:やっほー>\n"], @radio.rx_frames
+    assert_equal ["\x7f\x7f"], @radio.speaker.played
+  end
+
+  def test_speak_audio_without_a_subtitle_shows_none
+    build(radio: PlayLoggingRadio)
+    face("neutral")
+    @daemon.act(:speak_audio, "7f7f")
+    assert_equal ["<F:0>\n", "audio_play"], @radio.rx_frames
   end
 
   def test_a_handler_whose_link_is_replaced_while_it_waits_for_the_voice_stops_writing

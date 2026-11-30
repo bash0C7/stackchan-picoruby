@@ -150,6 +150,7 @@ module StackChan
 
       def fixed(s)
         got = @fix.value
+        @fix.close
         @fix = nil
         fixed = got.is_a?(String) ? one_line(got) : ""
         fixed = @reading if fixed.empty?
@@ -200,6 +201,7 @@ module StackChan
 
       def heard(s)
         reply = @talk.value
+        @talk.close
         @talk = nil
         @next_chat = @steps + @ai_every if @ai_every
         return ["auto chat error=#{reply.class}: #{reply.message}"] if reply.is_a?(Exception)

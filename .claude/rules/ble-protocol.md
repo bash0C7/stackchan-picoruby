@@ -16,7 +16,7 @@ paths:
 - `mrbgems/picoruby-drb-ble`がDRbのTCP streamをそのまま180B chunkで流す。4096B超のrequestは捨てる（`DRbBle::Responder::MAX_REQUEST`）。
 - frontは`StackChan::Robot::Remote`:
   - `Dispatcher#handle_to`経由: `command` / `servo` / `led` / `face` / `text` / `torque` / `read_pos` / `selftest`（行Arrayを返し、1行目が`.\n`か`?\n`、2行目がdetail）。
-  - `Dispatcher`非経由: `touches`（溜まった頭タッチzone Array、上限16、返して空にする）、`stack_free`、`servo_health`、`amp_volume`（AW88298の音量をdBで書いて今の値を返す、引数なしは読むだけ）、`audio_begin`/`audio_chunk`/`audio_play`/`audio_done`、`bot.remote`のhandler。
+  - `Dispatcher`非経由: `touches`（溜まった頭タッチzone Array、上限16、返して空にする）、`stack_free`、`memory`（mruby heapの`PicoRubyVM.memory_statistics`を`<memory:total:N,used:N,free:N,max_free:N,frag:N,…>`の1行で返す）、`servo_health`、`amp_volume`（AW88298の音量をdBで書いて今の値を返す、引数なしは読むだけ）、`audio_begin`/`audio_chunk`/`audio_play`/`audio_done`、`bot.remote`のhandler。
 - controllerのreply待ちは3s。超過で`TimeoutError`、1行目が`?\n`かrobot側例外で`DeviceError`（`Central#remote_call`）。
 
 ## Frame語彙・姿勢・音声・CLI
@@ -24,7 +24,7 @@ paths:
 - frame語彙（`command`のHash key）: `yaw`は`<YL:0..100>`/`<YR:0..100>`（排他、YL優先）、`pitch`は`<PU:0..100>`（上のみ）、`timing`は`<T:ms>`か`<V:speed>`。稀に`<torque:on|off>`、`<selftest:run>`、`<read:pos>`（`calibrate`用）。
 - cold-bootはtorque OFF+`Face::Closed`。正面に合わせて`<torque:on>`する。
 - **位置detailの意味**: `<YL_actual:N,PU_actual:N>`（右向き`<YR_actual:N,PU_actual:N>`）は**受信時点の姿勢**（移動後ではない）。`unknown`=キャリブレーション要。移動後の値には`<read:pos>`（`<yaw_raw:N,pitch_raw:N>`）か次コマンドのdetailを使う。
-- **audio**: `audio_begin`→2048Bずつ`audio_chunk`（合間にほかの命令が入ってよい）→`audio_play`（予約だけして返り、reply送出後の次`LinkLoop#tick`が再生のtaskを始める。再生中もtickは回る。再生中に届いた音声は今の再生の後に流し、待つのは最新の1件。`audio_done`は待っている音声も再生中の音声も無いとき真）→再生時間（`n/8` ms+400ms+600ms）待って`audio_done`を500msごとにpoll。上限は`3300 + N*6/5` ms（30s〜180sにclamp、`Central#audio_done_timeout_ms`）。
+- **audio**: `audio_begin`→2048Bずつ`audio_chunk`（合間にほかの命令が入ってよい）→`audio_play(text)`（予約だけして返り、reply送出後の次`LinkLoop#tick`が再生のtaskを始める。`text`はそのclipの字幕で、robotはそのclipを鳴らし始めるときに描く。再生中もtickは回る。再生中に届いた音声は今の再生の後に流し、待つのは最新の1件（字幕も一緒）。`audio_done`は待っている音声も再生中の音声も無いとき真）→再生時間（`n/8` ms+400ms+600ms）待って`audio_done`を500msごとにpoll。上限は`3300 + N*6/5` ms（30s〜180sにclamp、`Central#audio_done_timeout_ms`）。
 - **CLIとController engine**:
   - built-in actionは`connect`/`status`/`calibrate`/`speak_audio`/`amp_volume`/`voice_gain`（`Controller::BUILTINS`）。`remote`/`touch`はCLI専用verb（`CLI::BUILTIN_VERBS`）。
   - face名は`angry / joy / neutral / sad / smile / surprised`（`FrameCodec::FACE_INDICES`）。`closed`はBLE indexを持たず`<torque:off>`で出る。

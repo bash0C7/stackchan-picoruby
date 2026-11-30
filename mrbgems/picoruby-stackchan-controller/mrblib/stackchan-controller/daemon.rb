@@ -161,8 +161,8 @@ module StackChan
         when :calibrate
           calibrate(Args.new(arg))
         when :speak_audio
-          ulaw = audio_bytes(arg)
-          with_link { @session.speak_audio(ulaw) }
+          ulaw, text = audio_args(arg)
+          with_link { @session.speak_audio(ulaw, text) }
           "OK speak_audio bytes=#{ulaw.bytesize}"
         when :amp_volume
           db = with_link { @session.amp_volume(amp_level(first_word(arg))) }
@@ -207,11 +207,14 @@ module StackChan
         }
       end
 
-      def audio_bytes(arg)
-        return arg[0].to_s if arg.is_a?(Array)
+      def audio_args(arg)
+        return [arg[0].to_s, arg[1]] if arg.is_a?(Array)
         data = arg.to_s
-        raise ArgumentError, "speak_audio: a String argument must be hex" unless hex?(data)
-        [data].pack("H*")
+        space = data.index(" ")
+        hex = space ? data[0, space].to_s : data
+        text = space ? data[space + 1, data.size].to_s : ""
+        raise ArgumentError, "speak_audio: a String argument must be hex" unless hex?(hex)
+        [[hex].pack("H*"), text.empty? ? nil : text]
       end
 
       def first_word(arg)

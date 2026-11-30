@@ -35,11 +35,19 @@ work stays on their own branches, not yet merged into those repositories'
 | spinel | bash0C7/spinel | the commit suppify's `spinel.pin` names; `newlib-runtime-pr` has since been rebuilt on a newer matz/spinel master, so that commit is no longer on the branch |
 
 The robot carries the firmware pinned in `acceptance/lock.yml`, flashed once by
-`acceptance:deploy`, and the latest report in `acceptance/results/` is
-`verdict: pass` with the owner at the robot. The Mac daemon, the iPhone app and
-the Apple Watch app run this line's picoruby: the iPhone app ran its batch
-against the robot under `rake acceptance:darwin`, and the owner drove the robot
-from the watch app (face, LED, head sweep).
+`acceptance:deploy`; the latest report in `acceptance/results/` is
+`verdict: pass` and predates #42 and later. The robot app, the iPhone app and
+the Mac daemon run `main`'s tree. The CoreS3 is on `/dev/cu.usbmodem1101`;
+on the Mac port it used before, it left USB or stopped answering USB several
+times in one evening, and on this port it has not.
+
+The iOS app is built with
+`PICORUBY_VISION_GEMDIR=~/dev/src/github.com/bash0C7/picoruby-vision
+PICORUBY_FOUNDATION_MODEL_GEMDIR=~/dev/src/github.com/bash0C7/picoruby-foundation-model
+bundle exec rake ios:device:lib ios:gen ios:device:build`, then
+`xcrun devicectl device install app`. `-StackchanPress` (README) runs a button
+sequence on the iPhone and logs it to `Documents/press.log`; `devicectl`
+launches it only while the iPhone is unlocked.
 
 The AOT pins stay at the commits the robot passed with. They move at the next
 firmware rebuild, when the owner asks for it. `tools/aot/setup.sh` fetches
@@ -54,7 +62,15 @@ VM, the Mac VM and `~/Applications/StackchanPico.app` (the daemon runs from
 
 ## Next
 
-Nothing is in progress.
+The robot reboots now and then (#31). The one capture of it shows
+`A stack overflow in task picoruby_task` right after `[application]
+disconnected`. It has not recurred since the heap leak was fixed: over twenty
+robot-side releases and twelve minutes of iPhone use, `stack_free` read 3640
+bytes at its lowest. Whether that boot was short of heap when it overflowed is
+not known. Keep a `bin/capture-with-pty` capture (skill
+`stackchan-device-diagnose`) running while the robot is used, read
+`stackchan remote memory gc` and `stackchan remote stack_free` now and then,
+and read the end of the log after a reboot.
 
 ## Going back
 
@@ -68,9 +84,12 @@ Nothing is in progress.
 
 ## Other work
 
-The robot panics now and then while it idles, and reboots (#31). This line
-carries the picoruby/picoruby#427 port, whose heartbeat stays off the VM heap;
-one acceptance run does not show whether the idle panic is gone. The robot's
-voice sounds cracked; the measurements, the two experiments that did not fix it
-and the next app-only test are in #38. Other work
-that has not been started is in the issue tracker (`gh issue list`).
+picoruby-ble's `flush_writes` (`ports/esp32/nimble_owner.c`) stops moving
+writes to Ruby once the handle at the head of its queue holds
+`WRQ_RUBY_PENDING_MAX` (16) of them, so one handle that Ruby never reads stalls
+every other handle. The robot no longer gives Service Changed a Ruby CCCD, so
+nothing of its own piles up there; the C side is unchanged.
+
+The robot's voice sounded cracked (#38); the amp volume and the iPhone's
+Voice gain now set the loudness. Other work that has not been started is in
+the issue tracker (`gh issue list`).

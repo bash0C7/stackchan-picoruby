@@ -90,7 +90,7 @@ module StackChan
         nil
       end
 
-      def speak_audio(ulaw)
+      def speak_audio(ulaw, text = nil)
         @engine.linked do
           @engine.unlocked { sleep_ms AUDIO_YIELD_MS } while @uploading
           n = ulaw.bytesize
@@ -103,7 +103,7 @@ module StackChan
               @central.audio_chunk(ulaw.byteslice(i, AUDIO_CHUNK))
               i += AUDIO_CHUNK
             end
-            @central.audio_play
+            @central.audio_play(text)
           ensure
             @uploading = false
           end
@@ -125,9 +125,7 @@ module StackChan
           @log.call("[checkpoint] synth_start")
           ulaw = @engine.unlocked { v.synthesize(text, gain || @voice_gain, rate) }
           @log.call("[checkpoint] synth_done bytes=#{ulaw ? ulaw.bytesize : 0}")
-          @central.raw_send(Stackchan::AI::FrameText.build(face_index: nil, text: text))
-          @log.call("[checkpoint] subtitle_write_done")
-          speak_audio(ulaw) if ulaw
+          speak_audio(ulaw, text) if ulaw
           record(:say, last_say: text)
           ulaw ? "OK say bytes=#{ulaw.bytesize}" : "NG say: synthesis failed or timed out"
         end
