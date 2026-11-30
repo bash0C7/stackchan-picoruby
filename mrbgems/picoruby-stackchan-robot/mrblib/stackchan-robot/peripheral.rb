@@ -100,9 +100,7 @@ module StackChan
             end
           end
           db.add_service(BLE::GATT_PRIMARY_SERVICE_UUID, BLE::GATT_SERVICE_UUID) do |s|
-            s.add_characteristic(BLE::INDICATE, SERVICE_CHANGED_CHAR_UUID, BLE::INDICATE, "\x00\x00\xFF\xFF") do |c|
-              c.add_descriptor(CCCD_PROPS, BLE::CLIENT_CHARACTERISTIC_CONFIGURATION, "\x00\x00")
-            end
+            s.add_characteristic(BLE::INDICATE, SERVICE_CHANGED_CHAR_UUID, BLE::INDICATE, "\x00\x00\xFF\xFF")
           end
         end
       end
